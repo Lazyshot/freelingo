@@ -69,6 +69,8 @@ export function ProfileSection({ title }: { title?: string } = {}) {
   const oidcEnabled = useConfigStore((s) => s.oidcEnabled)
   const oidcProviderName = useConfigStore((s) => s.oidcProviderName)
   const canChangePassword = localAuthEnabled && user?.has_password !== false
+  // Accounts without an email may add one once; existing emails are read-only.
+  const canAddEmail = !!user && !user.email
 
   const [displayName, setDisplayName] = useState('')
   const [email, setEmail] = useState('')
@@ -159,6 +161,12 @@ export function ProfileSection({ title }: { title?: string } = {}) {
       setSaving(false)
       return
     }
+    const newEmail = canAddEmail ? email.trim() : ''
+    if (newEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(newEmail)) {
+      setMessage({ type: 'err', text: t('emailInvalid') })
+      setSaving(false)
+      return
+    }
     try {
       const res = await apiFetch('/api/auth/me', {
         method: 'PATCH',
@@ -169,8 +177,17 @@ export function ProfileSection({ title }: { title?: string } = {}) {
           ui_locale: uiLocale,
           bio: bio || null,
           ...(canChangePassword && password ? { password } : {}),
+          ...(newEmail ? { email: newEmail } : {}),
         }),
       })
+      if (res.status === 409 && newEmail) {
+        setMessage({ type: 'err', text: t('emailTaken') })
+        return
+      }
+      if (res.status === 422 && newEmail) {
+        setMessage({ type: 'err', text: t('emailInvalid') })
+        return
+      }
       if (!res.ok) throw new Error(t('saveFailed'))
       const updated = await res.json()
       if (useAuthStore.getState().sessionVersion !== sessionVersion) return
@@ -293,13 +310,31 @@ export function ProfileSection({ title }: { title?: string } = {}) {
         <label className="text-fl-muted-2 mb-2 block font-mono text-xs tracking-widest uppercase">
           {t('email')}
         </label>
-        <input
-          type="email"
-          value={email}
-          readOnly
-          disabled
-          className="bg-fl-bg border-fl-border text-fl-muted-2 w-full cursor-not-allowed border px-4 py-3 font-mono text-sm opacity-75"
-        />
+        {canAddEmail ? (
+          <>
+            <input
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              autoComplete="email"
+              autoCorrect="off"
+              autoCapitalize="none"
+              spellCheck={false}
+              className="bg-fl-bg border-fl-border text-fl-fg focus:border-fl-border-2 w-full border px-4 py-3 font-mono text-sm transition-colors focus:outline-none"
+            />
+            <p className="text-fl-hint text-fl-muted-4 mt-1 font-mono">
+              {t('emailAddHint')}
+            </p>
+          </>
+        ) : (
+          <input
+            type="email"
+            value={email}
+            readOnly
+            disabled
+            className="bg-fl-bg border-fl-border text-fl-muted-2 w-full cursor-not-allowed border px-4 py-3 font-mono text-sm opacity-75"
+          />
+        )}
       </div>
 
       {user?.oidc_linked && (

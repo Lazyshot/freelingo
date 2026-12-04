@@ -373,9 +373,12 @@ check-then-use flow is not one atomic transaction. A freemium feature limit of z
   validates `http(s)` endpoint URLs and issuer match, and caches metadata in memory for one hour
   under an `asyncio.Lock`.
 - JWKS retrieval fetches `jwks_uri` asynchronously with the same bounded client, caches for one
-  hour, and performs a single forced refresh on an unknown `kid`.
+  hour, and performs a single forced refresh only when no candidate signing key is found. With a
+  `kid`, the candidate is the matching key; without one, candidates are every signing key
+  (`use` other than `enc`) whose `kty`, `alg`, and EC `crv` are compatible with the header `alg`,
+  tried in order until one verifies the signature.
 - Code exchange (`exchange_code`) sends PKCE `code_verifier` with `client_secret_basic` (RFC 6749
-  §2.3.1 URL-encoded credentials, default) or `client_secret_post` according to discovery metadata.
+  §2.3.1 form-urlencoded credentials, space as `+`, default) or `client_secret_post` according to discovery metadata.
 - ID token verification (`verify_id_token`) permits only asymmetric JWS algorithms (`RS*`, `ES*`,
   `PS*`, `EdDSA`), verifies signature, `iss`, `aud`, `azp` (whenever present, and required for
   multi-audience tokens), `exp`, `iat`, `sub` (1–255 chars), and constant-time `nonce`.

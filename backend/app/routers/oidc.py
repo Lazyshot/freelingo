@@ -55,6 +55,7 @@ _LOCK_TTL_SECONDS = 30
 _TX_COOKIE = "oidc_tx"
 _PENDING_COOKIE = "oidc_pending"
 _VALID_PLANS = {"monthly", "yearly"}
+_MAX_INVITE_LENGTH = 128
 _RELEASE_LOCK_LUA = """
 if redis.call('get', KEYS[1]) == ARGV[1] then
     return redis.call('del', KEYS[1])
@@ -155,6 +156,30 @@ async def _suggest_unique_username(
     return f"{base[: 50 - len(rand_suffix)]}{rand_suffix}"
 
 
+async def _registration_conflict_response(
+    db: AsyncSession,
+    redis: Redis,
+    *,
+    username: str,
+    pending_token: str,
+) -> JSONResponse:
+    """Classify a registration IntegrityError after the session has been rolled back."""
+    username_taken = await db.scalar(select(User.id).where(User.username == username))
+    if username_taken is not None:
+        # Keep oidc_pending + invite intact so the learner can pick another username.
+        return _pending_error_response(
+            status.HTTP_409_CONFLICT,
+            "Username already taken",
+            clear_pending=False,
+        )
+    # Email or (issuer, subject) collided: the pending signup can no longer succeed.
+    await redis.delete(f"oidc_pending:{pending_token}")
+    return _pending_error_response(
+        status.HTTP_409_CONFLICT,
+        "Account already registered",
+    )
+
+
 async def _cleanup_stale_pending(request: Request, redis: Redis) -> None:
     old_pending = request.cookies.get(_PENDING_COOKIE)
     if old_pending:
@@ -186,13 +211,17 @@ async def _issue_session_redirect(
 @limiter.limit("10/minute")
 async def oidc_login(
     request: Request,  # noqa: ARG001
-    invite: str | None = Query(default=None, max_length=128),
-    plan: str | None = Query(default=None, max_length=32),
+    invite: str | None = Query(default=None),
+    plan: str | None = Query(default=None),
     redis: Redis = Depends(get_redis),
 ) -> RedirectResponse:
     _require_oidc_enabled()
+    # Validate in the handler so malformed values redirect to /login instead of a raw 422.
+    # Unknown or over-long plans are dropped, matching how other invalid plans are handled.
     normalized_plan = _normalize_plan(plan)
     cleaned_invite = invite.strip() if invite and invite.strip() else None
+    if cleaned_invite is not None and len(cleaned_invite) > _MAX_INVITE_LENGTH:
+        return _login_error_redirect("invalid_invite", normalized_plan)
 
     try:
         metadata = await oidc_service.get_discovery_metadata()
@@ -354,6 +383,15 @@ async def oidc_callback(
             response = _login_error_redirect("account_inactive", plan)
             clear_oidc_cookie(response, _PENDING_COOKIE)
             return response
+        if not user.is_verified:
+            # The local owner never proved control of this address, so linking would let
+            # whoever controls the IdP identity take over a pre-registered account.
+            logger.warning(
+                "[oidc] Refusing auto-link for user %s: local email is not verified", user.id
+            )
+            response = _login_error_redirect("account_conflict", plan)
+            clear_oidc_cookie(response, _PENDING_COOKIE)
+            return response
 
         existing_for_issuer = (
             await db.execute(
@@ -380,7 +418,6 @@ async def oidc_callback(
             last_used_at=now,
         )
         db.add(new_identity)
-        user.is_verified = True
         user.last_login = now
         try:
             await db.commit()
@@ -655,20 +692,8 @@ async def oidc_complete_registration(
             await db.flush()
         except IntegrityError:
             await db.rollback()
-            # Re-check whether username collided (preserve pending) vs identity/email collided.
-            username_taken = (
-                await db.execute(select(User).where(User.username == data.username))
-            ).scalar_one_or_none()
-            if username_taken is not None:
-                return _pending_error_response(
-                    status.HTTP_409_CONFLICT,
-                    "Username already taken",
-                    clear_pending=False,
-                )
-            await redis.delete(f"oidc_pending:{pending_token}")
-            return _pending_error_response(
-                status.HTTP_409_CONFLICT,
-                "Account already registered",
+            return await _registration_conflict_response(
+                db, redis, username=data.username, pending_token=pending_token
             )
 
         consumed_invite: str | None = None
@@ -690,10 +715,8 @@ async def oidc_complete_registration(
             if invite_key is not None and consumed_invite is not None:
                 await redis.setex(invite_key, invite_ttl, consumed_invite)
             if isinstance(exc, IntegrityError):
-                return _pending_error_response(
-                    status.HTTP_409_CONFLICT,
-                    "Username already taken",
-                    clear_pending=False,
+                return await _registration_conflict_response(
+                    db, redis, username=data.username, pending_token=pending_token
                 )
             raise
 

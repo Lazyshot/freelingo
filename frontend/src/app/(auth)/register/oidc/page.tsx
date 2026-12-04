@@ -113,6 +113,7 @@ function OidcCompleteForm() {
   }, [fetchPending])
 
   const effectivePlan = pending?.plan ?? queryPlan
+  const providerName = pending?.provider_name ?? ''
 
   const handleSubmit = useCallback(
     async (e: React.FormEvent) => {
@@ -167,6 +168,8 @@ function OidcCompleteForm() {
               msg = tRegister('usernameTaken')
             } else if (data.detail === 'Email already taken') {
               msg = tRegister('emailTaken')
+            } else if (data.detail === 'Account already registered') {
+              msg = t('alreadyRegistered', { provider: providerName })
             } else if (data.detail === 'Registration is closed') {
               msg = tRegister('registrationClosed')
             } else if (data.detail === 'Invalid or expired invite') {
@@ -194,8 +197,10 @@ function OidcCompleteForm() {
       nativeLanguage,
       termsAccepted,
       effectivePlan,
+      providerName,
       router,
       startSession,
+      t,
       tRegister,
     ]
   )

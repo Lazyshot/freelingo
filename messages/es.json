@@ -628,7 +628,8 @@
       "submit": "Completar registro",
       "cancelToLogin": "Volver al inicio de sesión",
       "expired": "Esta sesión de registro ha caducado. Inicia sesión de nuevo.",
-      "loadError": "No se pudo cargar tu sesión de registro. Inténtalo de nuevo."
+      "loadError": "No se pudo cargar tu sesión de registro. Inténtalo de nuevo.",
+      "alreadyRegistered": "Esta cuenta ya está registrada. Vuelve a iniciar sesión con {provider}."
     },
     "verifyEmail": {
       "title": "Verificación de correo",
@@ -680,6 +681,9 @@
     "avatarSizeError": "Imagen demasiado grande (máx. 2 MB)",
     "displayName": "Nombre para mostrar",
     "email": "Correo electrónico",
+    "emailAddHint": "Añade un correo electrónico para recuperar tu contraseña. Te enviaremos un enlace de verificación. Una vez guardado, no se podrá cambiar.",
+    "emailTaken": "Ese correo electrónico ya está en uso.",
+    "emailInvalid": "Introduce un correo electrónico válido.",
     "oidcLinkedLabel": "Inicio de sesión único",
     "oidcLinkedProvider": "Conectado mediante {provider}",
     "oidcLinkedGeneric": "Conectado mediante OIDC",

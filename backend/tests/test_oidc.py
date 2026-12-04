@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 import json
 import time
 from urllib.parse import parse_qs, urlparse
@@ -42,7 +43,7 @@ def _make_rsa_keypair(kid: str = "key-1"):
 def _make_id_token(
     private_key,
     *,
-    kid: str = "key-1",
+    kid: str | None = "key-1",
     nonce: str = "test-nonce",
     sub: str = "sub-123",
     email: str | None = "alice@example.com",
@@ -73,7 +74,8 @@ def _make_id_token(
         payload["name"] = name
     if azp is not None:
         payload["azp"] = azp
-    return jwt.encode(payload, private_key, algorithm="RS256", headers={"kid": kid})
+    headers = {"kid": kid} if kid is not None else None
+    return jwt.encode(payload, private_key, algorithm="RS256", headers=headers)
 
 
 def _mock_oidc_transport(
@@ -228,6 +230,85 @@ async def test_verify_id_token_rejects_wrong_azp_and_hs256(oidc_enabled, monkeyp
         await oidc_service.verify_id_token(
             id_token=hs_token, expected_nonce="n1", metadata=metadata
         )
+
+
+@pytest.mark.asyncio
+async def test_verify_id_token_without_kid_tries_compatible_keys_without_refresh(
+    oidc_enabled, monkeypatch
+):
+    _, other_jwk = _make_rsa_keypair("key-a")
+    private_key, jwk = _make_rsa_keypair("key-b")
+    enc_key, enc_jwk = _make_rsa_keypair("key-enc")
+    enc_jwk["use"] = "enc"
+    _, rs384_jwk = _make_rsa_keypair("key-rs384")
+    rs384_jwk["alg"] = "RS384"
+    jwks_requests: list[str] = []
+    base_transport = _mock_oidc_transport(
+        jwks_keys=[rs384_jwk, enc_jwk, other_jwk, jwk],
+        token_handler=lambda req: httpx.Response(200, json={}),
+    )
+
+    def counting_handler(request: httpx.Request) -> httpx.Response:
+        if str(request.url).endswith("/jwks"):
+            jwks_requests.append(str(request.url))
+        return base_transport.handler(request)
+
+    transport = httpx.MockTransport(counting_handler)
+    monkeypatch.setattr(oidc_service, "_client", lambda: httpx.AsyncClient(transport=transport))
+    metadata = await oidc_service.get_discovery_metadata()
+
+    token = _make_id_token(private_key, kid=None, nonce="n1")
+    claims = await oidc_service.verify_id_token(
+        id_token=token, expected_nonce="n1", metadata=metadata
+    )
+    assert claims["sub"] == "sub-123"
+    assert len(jwks_requests) == 1
+
+    # Claim checks still apply once a candidate key verifies the signature.
+    with pytest.raises(OidcTokenError, match="nonce"):
+        await oidc_service.verify_id_token(id_token=token, expected_nonce="n2", metadata=metadata)
+
+    # Keys marked for encryption are never used for signature verification.
+    enc_token = _make_id_token(enc_key, kid=None, nonce="n1")
+    with pytest.raises(OidcTokenError, match="verification failed"):
+        await oidc_service.verify_id_token(
+            id_token=enc_token, expected_nonce="n1", metadata=metadata
+        )
+
+    # Candidate keys exist but none verifies: reject without forcing a JWKS refresh.
+    unknown_key, _ = _make_rsa_keypair("key-unknown")
+    unknown_token = _make_id_token(unknown_key, kid=None, nonce="n1")
+    with pytest.raises(OidcTokenError, match="verification failed"):
+        await oidc_service.verify_id_token(
+            id_token=unknown_token, expected_nonce="n1", metadata=metadata
+        )
+    assert len(jwks_requests) == 1
+
+
+@pytest.mark.asyncio
+async def test_exchange_code_basic_auth_uses_form_urlencoding(oidc_enabled, monkeypatch):
+    monkeypatch.setattr(settings, "OIDC_CLIENT_ID", "my client")
+    monkeypatch.setattr(settings, "OIDC_CLIENT_SECRET", "s3cr et+/:")
+    captured: dict[str, str] = {}
+
+    def token_handler(request: httpx.Request) -> httpx.Response:
+        captured["authorization"] = request.headers.get("Authorization", "")
+        return httpx.Response(200, json={"id_token": "token", "access_token": "at"})
+
+    transport = _mock_oidc_transport(jwks_keys=[], token_handler=token_handler)
+    monkeypatch.setattr(oidc_service, "_client", lambda: httpx.AsyncClient(transport=transport))
+    metadata = await oidc_service.get_discovery_metadata()
+
+    await oidc_service.exchange_code(
+        code="code-1",
+        code_verifier="verifier",
+        redirect_uri="http://test/api/auth/oidc/callback",
+        metadata=metadata,
+    )
+
+    scheme, _, encoded = captured["authorization"].partition(" ")
+    assert scheme == "Basic"
+    assert base64.b64decode(encoded).decode("ascii") == "my+client:s3cr+et%2B%2F%3A"
 
 
 @pytest.mark.asyncio
@@ -465,7 +546,7 @@ async def test_oidc_auto_links_existing_user_by_verified_email(
         target_language="en-GB",
         role="user",
         is_active=True,
-        is_verified=False,
+        is_verified=True,
         learning_goals=json.dumps(["daily"]),
     )
     db_session.add(existing)
@@ -513,6 +594,135 @@ async def test_oidc_auto_links_existing_user_by_verified_email(
     ).scalar_one()
     assert ident.issuer == _ISSUER
     assert ident.subject == "sub-linked"
+
+
+@pytest.mark.asyncio
+async def test_oidc_refuses_auto_link_to_unverified_local_account(
+    client, db_session, mock_redis, oidc_enabled, monkeypatch
+):
+    # A local account that never verified its email must not be claimable via the IdP.
+    existing = User(
+        username="squatter",
+        email="victim@example.com",
+        display_name="Squatter",
+        hashed_password=hash_password("Test1234!@"),
+        native_language="en",
+        target_language="en-GB",
+        role="user",
+        is_active=True,
+        is_verified=False,
+    )
+    db_session.add(existing)
+    await db_session.commit()
+    await db_session.refresh(existing)
+
+    private_key, jwk = _make_rsa_keypair()
+    issued_nonces: list[str] = []
+    transport = _mock_oidc_transport(
+        jwks_keys=[jwk],
+        token_handler=lambda req: httpx.Response(
+            200,
+            json={
+                "id_token": _make_id_token(
+                    private_key,
+                    nonce=issued_nonces[-1],
+                    sub="sub-victim",
+                    email="Victim@Example.com",
+                )
+            },
+        ),
+    )
+    monkeypatch.setattr(oidc_service, "_client", lambda: httpx.AsyncClient(transport=transport))
+
+    _, state, nonce = await _start_oidc_login(client, mock_redis, plan="yearly")
+    issued_nonces.append(nonce)
+    cb = await client.get(
+        "/api/auth/oidc/callback",
+        params={"code": "c1", "state": state},
+        follow_redirects=False,
+    )
+    assert cb.status_code == 302
+    assert cb.headers["location"] == "/login?oidc_error=account_conflict&plan=yearly"
+    set_cookies = ";".join(cb.headers.get_list("set-cookie"))
+    assert "refresh_token=" not in set_cookies
+
+    await db_session.refresh(existing)
+    assert existing.is_verified is False
+    identities = (
+        (
+            await db_session.execute(
+                select(UserOidcIdentity).where(UserOidcIdentity.user_id == existing.id)
+            )
+        )
+        .scalars()
+        .all()
+    )
+    assert identities == []
+
+
+@pytest.mark.asyncio
+async def test_oidc_login_redirects_on_overlong_invite_and_drops_overlong_plan(
+    client, mock_redis, oidc_enabled, monkeypatch
+):
+    long_invite = await client.get(
+        "/api/auth/oidc/login",
+        params={"invite": "x" * 129, "plan": "monthly"},
+        follow_redirects=False,
+    )
+    assert long_invite.status_code == 302
+    assert long_invite.headers["location"] == "/login?oidc_error=invalid_invite&plan=monthly"
+
+    private_key, jwk = _make_rsa_keypair()
+    transport = _mock_oidc_transport(
+        jwks_keys=[jwk],
+        token_handler=lambda req: httpx.Response(500),
+    )
+    monkeypatch.setattr(oidc_service, "_client", lambda: httpx.AsyncClient(transport=transport))
+
+    # An over-long or unknown plan is ignored rather than rejected with a raw 422.
+    _, state, _ = await _start_oidc_login(client, mock_redis, plan="p" * 64)
+    stored = json.loads(await mock_redis.get(f"oidc_state:{state}"))
+    assert stored["plan"] is None
+
+
+@pytest.mark.asyncio
+async def test_oidc_registration_conflict_response_classifies_collision(
+    db_session, mock_redis, oidc_enabled
+):
+    from app.routers.oidc import _registration_conflict_response
+
+    db_session.add(
+        User(
+            username="taken_name",
+            email="other@example.com",
+            display_name="Other",
+            hashed_password=hash_password("Test1234!@"),
+            native_language="en",
+            target_language="en-GB",
+            role="user",
+            is_active=True,
+        )
+    )
+    await db_session.commit()
+
+    # Username collision keeps the pending signup so the learner can choose another name.
+    await mock_redis.setex("oidc_pending:tok-1", 900, "{}")
+    username_conflict = await _registration_conflict_response(
+        db_session, mock_redis, username="taken_name", pending_token="tok-1"
+    )
+    assert username_conflict.status_code == 409
+    assert json.loads(username_conflict.body) == {"detail": "Username already taken"}
+    assert await mock_redis.get("oidc_pending:tok-1") == "{}"
+    assert "oidc_pending=" not in ";".join(username_conflict.headers.getlist("set-cookie"))
+
+    # Email or identity collision clears the pending signup.
+    account_conflict = await _registration_conflict_response(
+        db_session, mock_redis, username="free_name", pending_token="tok-1"
+    )
+    assert account_conflict.status_code == 409
+    assert json.loads(account_conflict.body) == {"detail": "Account already registered"}
+    assert await mock_redis.get("oidc_pending:tok-1") is None
+    assert "oidc_pending=" in ";".join(account_conflict.headers.getlist("set-cookie"))
 
 
 @pytest.mark.asyncio

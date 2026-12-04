@@ -628,7 +628,8 @@
       "submit": "Viimeistele rekisteröityminen",
       "cancelToLogin": "Takaisin kirjautumiseen",
       "expired": "Tämä rekisteröitymisistunto on vanhentunut. Kirjaudu uudelleen sisään.",
-      "loadError": "Rekisteröitymisistuntoa ei voitu ladata. Yritä uudelleen."
+      "loadError": "Rekisteröitymisistuntoa ei voitu ladata. Yritä uudelleen.",
+      "alreadyRegistered": "Tämä tili on jo rekisteröity. Kirjaudu uudelleen sisään palvelulla {provider}."
     },
     "verifyEmail": {
       "title": "Sähköpostin vahvistus",
@@ -680,6 +681,9 @@
     "avatarSizeError": "Kuva on liian suuri (enintään 2 Mt)",
     "displayName": "Näyttönimi",
     "email": "Sähköpostiosoite",
+    "emailAddHint": "Lisää sähköpostiosoite salasanan palauttamista varten. Lähetämme vahvistuslinkin. Tallentamisen jälkeen sitä ei voi muuttaa.",
+    "emailTaken": "Sähköpostiosoite on jo käytössä.",
+    "emailInvalid": "Anna kelvollinen sähköpostiosoite.",
     "oidcLinkedLabel": "Kertakirjautuminen",
     "oidcLinkedProvider": "Yhdistetty palvelun {provider} kautta",
     "oidcLinkedGeneric": "Yhdistetty OIDC:n kautta",

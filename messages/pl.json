@@ -628,7 +628,8 @@
       "submit": "Zakończ rejestrację",
       "cancelToLogin": "Powrót do logowania",
       "expired": "Ta sesja rejestracji wygasła. Zaloguj się ponownie.",
-      "loadError": "Nie udało się wczytać sesji rejestracji. Spróbuj ponownie."
+      "loadError": "Nie udało się wczytać sesji rejestracji. Spróbuj ponownie.",
+      "alreadyRegistered": "To konto jest już zarejestrowane. Zaloguj się ponownie za pomocą {provider}."
     },
     "verifyEmail": {
       "title": "Weryfikacja e-mail",
@@ -680,6 +681,9 @@
     "avatarSizeError": "Obraz jest za duży (maks. 2 MB)",
     "displayName": "Wyświetlana nazwa",
     "email": "E-mail",
+    "emailAddHint": "Dodaj adres e-mail, aby móc odzyskać hasło. Wyślemy link weryfikacyjny. Po zapisaniu nie można go zmienić.",
+    "emailTaken": "Ten adres e-mail jest już używany.",
+    "emailInvalid": "Wprowadź prawidłowy adres e-mail.",
     "oidcLinkedLabel": "Jednokrotne logowanie",
     "oidcLinkedProvider": "Połączono przez {provider}",
     "oidcLinkedGeneric": "Połączono przez OIDC",

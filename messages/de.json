@@ -628,7 +628,8 @@
       "submit": "Registrierung abschließen",
       "cancelToLogin": "Zurück zur Anmeldung",
       "expired": "Diese Registrierungssitzung ist abgelaufen. Bitte melde dich erneut an.",
-      "loadError": "Deine Registrierungssitzung konnte nicht geladen werden. Bitte versuche es erneut."
+      "loadError": "Deine Registrierungssitzung konnte nicht geladen werden. Bitte versuche es erneut.",
+      "alreadyRegistered": "Dieses Konto ist bereits registriert. Bitte melde dich erneut mit {provider} an."
     },
     "verifyEmail": {
       "title": "E-Mail-Verifizierung",
@@ -680,6 +681,9 @@
     "avatarSizeError": "Bild zu groß (max. 2 MB)",
     "displayName": "Anzeigename",
     "email": "E-Mail",
+    "emailAddHint": "Füge eine E-Mail-Adresse zur Passwortwiederherstellung hinzu. Wir senden dir einen Bestätigungslink. Nach dem Speichern kann sie nicht mehr geändert werden.",
+    "emailTaken": "Diese E-Mail-Adresse wird bereits verwendet.",
+    "emailInvalid": "Bitte gib eine gültige E-Mail-Adresse ein.",
     "oidcLinkedLabel": "Single Sign-On",
     "oidcLinkedProvider": "Verbunden über {provider}",
     "oidcLinkedGeneric": "Verbunden über OIDC",

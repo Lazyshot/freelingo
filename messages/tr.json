@@ -628,7 +628,8 @@
       "submit": "Kaydı tamamla",
       "cancelToLogin": "Girişe dön",
       "expired": "Bu kayıt oturumunun süresi doldu. Lütfen tekrar giriş yapın.",
-      "loadError": "Kayıt oturumunuz yüklenemedi. Lütfen tekrar deneyin."
+      "loadError": "Kayıt oturumunuz yüklenemedi. Lütfen tekrar deneyin.",
+      "alreadyRegistered": "Bu hesap zaten kayıtlı. Lütfen {provider} ile tekrar giriş yapın."
     },
     "verifyEmail": {
       "title": "E-posta doğrulama",
@@ -680,6 +681,9 @@
     "avatarSizeError": "Görsel çok büyük (en fazla 2 MB)",
     "displayName": "Görünen Ad",
     "email": "E-posta",
+    "emailAddHint": "Şifre kurtarma için bir e-posta adresi ekle. Sana bir doğrulama bağlantısı göndereceğiz. Kaydedildikten sonra değiştirilemez.",
+    "emailTaken": "Bu e-posta adresi zaten kullanılıyor.",
+    "emailInvalid": "Lütfen geçerli bir e-posta adresi gir.",
     "oidcLinkedLabel": "Tek Oturum Açma",
     "oidcLinkedProvider": "{provider} ile bağlı",
     "oidcLinkedGeneric": "OIDC ile bağlı",

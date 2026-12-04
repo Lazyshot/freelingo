@@ -628,7 +628,8 @@
       "submit": "Finalizează înregistrarea",
       "cancelToLogin": "Înapoi la conectare",
       "expired": "Această sesiune de înregistrare a expirat. Conectează-te din nou.",
-      "loadError": "Nu s-a putut încărca sesiunea de înregistrare. Încearcă din nou."
+      "loadError": "Nu s-a putut încărca sesiunea de înregistrare. Încearcă din nou.",
+      "alreadyRegistered": "Acest cont este deja înregistrat. Conectează-te din nou cu {provider}."
     },
     "verifyEmail": {
       "title": "Verificare e-mail",
@@ -680,6 +681,9 @@
     "avatarSizeError": "Imaginea este prea mare (max. 2 MB)",
     "displayName": "Nume afișat",
     "email": "E-mail",
+    "emailAddHint": "Adaugă o adresă de e-mail pentru recuperarea parolei. Îți vom trimite un link de verificare. După salvare, nu mai poate fi modificată.",
+    "emailTaken": "Această adresă de e-mail este deja folosită.",
+    "emailInvalid": "Introdu o adresă de e-mail validă.",
     "oidcLinkedLabel": "Autentificare unică",
     "oidcLinkedProvider": "Conectat prin {provider}",
     "oidcLinkedGeneric": "Conectat prin OIDC",

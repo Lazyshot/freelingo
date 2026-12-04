@@ -628,7 +628,8 @@
       "submit": "Concluir cadastro",
       "cancelToLogin": "Voltar para o login",
       "expired": "Esta sessão de cadastro expirou. Entre novamente.",
-      "loadError": "Não foi possível carregar sua sessão de cadastro. Tente novamente."
+      "loadError": "Não foi possível carregar sua sessão de cadastro. Tente novamente.",
+      "alreadyRegistered": "Esta conta já está cadastrada. Entre novamente com {provider}."
     },
     "verifyEmail": {
       "title": "Verificação de e-mail",
@@ -680,6 +681,9 @@
     "avatarSizeError": "Imagem muito grande (máx. 2 MB)",
     "displayName": "Nome de exibição",
     "email": "E-mail",
+    "emailAddHint": "Adicione um e-mail para recuperar a sua palavra-passe. Enviaremos um link de verificação. Depois de guardado, não poderá ser alterado.",
+    "emailTaken": "Esse e-mail já está a ser utilizado.",
+    "emailInvalid": "Introduza um e-mail válido.",
     "oidcLinkedLabel": "Login único",
     "oidcLinkedProvider": "Conectado via {provider}",
     "oidcLinkedGeneric": "Conectado via OIDC",

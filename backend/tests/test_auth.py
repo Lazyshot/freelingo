@@ -287,7 +287,7 @@ async def test_patch_me(client, test_user):
 
 @pytest.mark.asyncio
 async def test_patch_me_email_change_forbidden(client, db_session):
-    """Email addresses are read-only and cannot be changed through PATCH /me."""
+    """An existing email address is read-only and cannot be changed through PATCH /me."""
     from app.core.security import create_access_token, hash_password
     from app.models.user import User
 
@@ -330,6 +330,143 @@ async def test_patch_me_email_change_forbidden(client, db_session):
         json={"email": "brand_new@test.com"},
     )
     assert response_new.status_code == 403
+
+
+async def _make_user_without_email(db_session, username="noemail"):
+    from app.core.security import create_access_token, hash_password
+    from app.models.user import User
+
+    user = User(
+        username=username,
+        email=None,
+        display_name="No Email",
+        hashed_password=hash_password("pass1234"),
+        role="user",
+        native_language="es",
+        is_active=True,
+        is_verified=True,
+    )
+    db_session.add(user)
+    await db_session.commit()
+    await db_session.refresh(user)
+    token = create_access_token(user.id, user.role)
+    return user, {"Authorization": f"Bearer {token}"}
+
+
+@pytest.mark.asyncio
+async def test_patch_me_sets_email_when_none(client, db_session, mock_redis, monkeypatch):
+    """A user without an email can add one; it is stored unverified and a verification is sent."""
+    from unittest.mock import AsyncMock
+
+    from app.core.config import settings
+    from app.services import email_service
+
+    monkeypatch.setattr(settings, "EMAIL_ENABLED", True)
+    send_mock = AsyncMock()
+    monkeypatch.setattr(email_service, "send_verification_email", send_mock)
+
+    user, headers = await _make_user_without_email(db_session)
+
+    response = await client.patch(
+        "/api/auth/me", headers=headers, json={"email": "  added@test.com "}
+    )
+    assert response.status_code == 200
+    data = response.json()
+    assert data["email"] == "added@test.com"
+    assert data["is_verified"] is False
+
+    await db_session.refresh(user)
+    assert user.email == "added@test.com"
+    assert user.is_verified is False
+
+    send_mock.assert_awaited_once()
+    args, kwargs = send_mock.await_args
+    assert args[0] == "added@test.com"
+    token = args[2]
+    assert await mock_redis.get(f"verify_email:{token}") == str(user.id)
+    assert kwargs["locale"] == "es"
+
+
+@pytest.mark.asyncio
+async def test_patch_me_sets_email_verified_when_email_disabled(client, db_session, monkeypatch):
+    """Without email delivery there is no verification gate: the added email is verified."""
+    from unittest.mock import AsyncMock
+
+    from app.core.config import settings
+    from app.services import email_service
+
+    monkeypatch.setattr(settings, "EMAIL_ENABLED", False)
+    send_mock = AsyncMock()
+    monkeypatch.setattr(email_service, "send_verification_email", send_mock)
+
+    user, headers = await _make_user_without_email(db_session)
+
+    response = await client.patch("/api/auth/me", headers=headers, json={"email": "added@test.com"})
+    assert response.status_code == 200
+    assert response.json()["is_verified"] is True
+
+    await db_session.refresh(user)
+    assert user.email == "added@test.com"
+    assert user.is_verified is True
+    send_mock.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_patch_me_set_email_conflict(client, db_session, monkeypatch):
+    """Adding an email already used by another account (case-insensitive) returns 409."""
+    from unittest.mock import AsyncMock
+
+    from app.core.security import hash_password
+    from app.models.user import User
+    from app.services import email_service
+
+    send_mock = AsyncMock()
+    monkeypatch.setattr(email_service, "send_verification_email", send_mock)
+
+    other = User(
+        username="taken_owner",
+        email="taken@test.com",
+        display_name="Owner",
+        hashed_password=hash_password("pass1234"),
+        role="user",
+        native_language="en",
+        is_active=True,
+    )
+    db_session.add(other)
+    await db_session.commit()
+
+    user, headers = await _make_user_without_email(db_session)
+
+    response = await client.patch("/api/auth/me", headers=headers, json={"email": "Taken@Test.com"})
+    assert response.status_code == 409
+    assert response.json()["detail"] == "Email already taken"
+
+    await db_session.refresh(user)
+    assert user.email is None
+    assert user.is_verified is True
+    send_mock.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_patch_me_cannot_change_email_after_adding(client, db_session, monkeypatch):
+    """Once an email has been added, subsequent changes are rejected."""
+    from unittest.mock import AsyncMock
+
+    from app.services import email_service
+
+    monkeypatch.setattr(email_service, "send_verification_email", AsyncMock())
+
+    user, headers = await _make_user_without_email(db_session)
+
+    first = await client.patch("/api/auth/me", headers=headers, json={"email": "first@test.com"})
+    assert first.status_code == 200
+
+    second = await client.patch("/api/auth/me", headers=headers, json={"email": "second@test.com"})
+    assert second.status_code == 403
+    assert second.json()["detail"] == "Email address cannot be changed"
+
+    await db_session.refresh(user)
+    assert user.email == "first@test.com"
 
 
 @pytest.mark.asyncio

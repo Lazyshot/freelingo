@@ -628,7 +628,8 @@
       "submit": "Complete registration",
       "cancelToLogin": "Back to sign in",
       "expired": "This sign-up session has expired. Please sign in again.",
-      "loadError": "Could not load your sign-up session. Please try again."
+      "loadError": "Could not load your sign-up session. Please try again.",
+      "alreadyRegistered": "This account is already registered. Please sign in again with {provider}."
     },
     "verifyEmail": {
       "title": "Email verification",
@@ -680,6 +681,9 @@
     "avatarSizeError": "Image too large (max 2 MB)",
     "displayName": "Display Name",
     "email": "Email",
+    "emailAddHint": "Add an email address for password recovery. We'll send a verification link. Once saved, it cannot be changed.",
+    "emailTaken": "That email address is already in use.",
+    "emailInvalid": "Please enter a valid email address.",
     "oidcLinkedLabel": "Single Sign-On",
     "oidcLinkedProvider": "Connected via {provider}",
     "oidcLinkedGeneric": "Connected via OIDC",

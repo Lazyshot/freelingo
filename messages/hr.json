@@ -628,7 +628,8 @@
       "submit": "Dovrši registraciju",
       "cancelToLogin": "Natrag na prijavu",
       "expired": "Ova sesija registracije je istekla. Prijavi se ponovno.",
-      "loadError": "Nije moguće učitati sesiju registracije. Pokušaj ponovno."
+      "loadError": "Nije moguće učitati sesiju registracije. Pokušaj ponovno.",
+      "alreadyRegistered": "Ovaj račun je već registriran. Prijavi se ponovno putem {provider}."
     },
     "verifyEmail": {
       "title": "Potvrda e-pošte",
@@ -680,6 +681,9 @@
     "avatarSizeError": "Slika je prevelika (najviše 2 MB)",
     "displayName": "Ime za prikaz",
     "email": "Adresa e-pošte",
+    "emailAddHint": "Dodaj adresu e-pošte za oporavak lozinke. Poslat ćemo ti poveznicu za potvrdu. Nakon spremanja ne može se promijeniti.",
+    "emailTaken": "Ta adresa e-pošte već se koristi.",
+    "emailInvalid": "Unesi valjanu adresu e-pošte.",
     "oidcLinkedLabel": "Jedinstvena prijava (SSO)",
     "oidcLinkedProvider": "Povezano putem {provider}",
     "oidcLinkedGeneric": "Povezano putem OIDC-a",

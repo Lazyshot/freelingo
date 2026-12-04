@@ -628,7 +628,8 @@
       "submit": "Terminer l'inscription",
       "cancelToLogin": "Retour à la connexion",
       "expired": "Cette session d'inscription a expiré. Veuillez vous reconnecter.",
-      "loadError": "Impossible de charger votre session d'inscription. Veuillez réessayer."
+      "loadError": "Impossible de charger votre session d'inscription. Veuillez réessayer.",
+      "alreadyRegistered": "Ce compte est déjà enregistré. Veuillez vous reconnecter avec {provider}."
     },
     "verifyEmail": {
       "title": "Vérification de l'e-mail",
@@ -680,6 +681,9 @@
     "avatarSizeError": "Image trop lourde (max 2 Mo)",
     "displayName": "Nom affiché",
     "email": "E-mail",
+    "emailAddHint": "Ajoutez une adresse e-mail pour récupérer votre mot de passe. Nous vous enverrons un lien de vérification. Une fois enregistrée, elle ne pourra plus être modifiée.",
+    "emailTaken": "Cette adresse e-mail est déjà utilisée.",
+    "emailInvalid": "Veuillez saisir une adresse e-mail valide.",
     "oidcLinkedLabel": "Authentification unique",
     "oidcLinkedProvider": "Connecté via {provider}",
     "oidcLinkedGeneric": "Connecté via OIDC",

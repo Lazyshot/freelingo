@@ -19,6 +19,7 @@ from fastapi import (
 from fastapi.responses import FileResponse
 from redis.asyncio import Redis
 from sqlalchemy import exists, func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.app_logger import get_logger
@@ -116,6 +117,24 @@ async def ensure_retroactive_freemium_trial(db: AsyncSession, user: User) -> Non
         logger.warning("[auth] Freemium trial activation failed (%s)", type(exc).__name__)
 
 
+def _check_email_domain_allowed(email: str) -> None:
+    if settings.BLOCKED_EMAIL_DOMAINS:
+        email_domain = email.split("@")[-1].lower()
+        if email_domain in [d.lower() for d in settings.BLOCKED_EMAIL_DOMAINS]:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail="Email domain not allowed",
+            )
+
+
+async def _send_verification_email(redis: Redis, user: User) -> None:
+    verify_token = str(uuid.uuid4())
+    await redis.setex(f"verify_email:{verify_token}", 86400, str(user.id))  # 24h
+    await email_service.send_verification_email(
+        user.email, user.display_name, verify_token, locale=user.native_language
+    )
+
+
 async def build_user_response(db: AsyncSession, user: User) -> UserResponse:
     oidc_linked = bool(await db.scalar(select(exists().where(UserOidcIdentity.user_id == user.id))))
     payload = UserResponse.model_validate(user)
@@ -153,13 +172,7 @@ async def register(
     else:
         pass
 
-    if settings.BLOCKED_EMAIL_DOMAINS:
-        email_domain = data.email.split("@")[-1].lower()
-        if email_domain in [d.lower() for d in settings.BLOCKED_EMAIL_DOMAINS]:
-            raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-                detail="Email domain not allowed",
-            )
+    _check_email_domain_allowed(data.email)
 
     existing = await db.execute(select(User).where(User.username == data.username))
     if existing.scalar_one_or_none():
@@ -209,11 +222,7 @@ async def register(
 
     # Send verification email asynchronously (fire-and-forget style — errors are logged, not raised)
     if user.email and settings.EMAIL_ENABLED:
-        verify_token = str(uuid.uuid4())
-        await redis.setex(f"verify_email:{verify_token}", 86400, str(user.id))  # 24h
-        await email_service.send_verification_email(
-            user.email, user.display_name, verify_token, locale=user.native_language
-        )
+        await _send_verification_email(redis, user)
         await email_service.send_welcome_email(
             user.email, user.display_name, locale=user.native_language
         )
@@ -368,10 +377,27 @@ async def update_me(
     data: UserUpdateRequest,
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
+    redis: Redis = Depends(get_redis),
 ):
+    email_added = False
     if data.email is not None:
-        current_email = (current_user.email or "").strip().lower()
-        if data.email.strip().lower() != current_email:
+        new_email = data.email.strip()
+        if current_user.email is None:
+            # Accounts without an email (e.g. admin-created) may add one exactly once.
+            # With email enabled it stays unverified until confirmed through the verification
+            # flow; without email there is no verification gate, matching registration.
+            _check_email_domain_allowed(new_email)
+            email_taken = await db.scalar(
+                select(exists().where(func.lower(User.email) == new_email.lower()))
+            )
+            if email_taken:
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT, detail="Email already taken"
+                )
+            current_user.email = new_email
+            current_user.is_verified = not settings.EMAIL_ENABLED
+            email_added = True
+        elif new_email.lower() != current_user.email.strip().lower():
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="Email address cannot be changed",
@@ -424,8 +450,19 @@ async def update_me(
     if data.learning_goals is not None:
         current_user.learning_goals = json.dumps(data.learning_goals)
 
-    await db.commit()
+    try:
+        await db.commit()
+    except IntegrityError as exc:
+        await db.rollback()
+        if email_added:
+            # A concurrent request claimed the same email after the pre-check.
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT, detail="Email already taken"
+            ) from exc
+        raise
     await db.refresh(current_user)
+    if email_added and settings.EMAIL_ENABLED:
+        await _send_verification_email(redis, current_user)
     if (
         revenuecat_service.revenuecat_enabled()
         and {"display_name", "native_language"} & data.model_fields_set
@@ -673,14 +710,7 @@ async def resend_verification(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Email not configured",
         )
-    verify_token = str(uuid.uuid4())
-    await redis.setex(f"verify_email:{verify_token}", 86400, str(current_user.id))
-    await email_service.send_verification_email(
-        current_user.email,
-        current_user.display_name,
-        verify_token,
-        locale=current_user.native_language,
-    )
+    await _send_verification_email(redis, current_user)
     return {"detail": "Verification email sent"}
 
 

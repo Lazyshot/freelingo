@@ -66,9 +66,12 @@ a Redis single-use `oidc_state:{state}` record and an `httpOnly` `oidc_tx` cooki
 verifies the ID token asymmetrically, and requires both a non-empty email and strict `email_verified=true`.
 Identities bind permanently to `(issuer, subject)` in `user_oidc_identities`; FreeLingo never
 overwrites profile fields on subsequent OIDC logins and does not synchronize roles from OIDC claims.
-When an unknown `(issuer, subject)` presents a verified email matching an existing single account,
-the callback auto-links that account, marks `is_verified=true`, activates any eligible retroactive
-freemium trial, and mints a standard FreeLingo refresh-token session. Brand-new OIDC users are checked
+When an unknown `(issuer, subject)` presents a verified email matching an existing single active
+account whose `is_verified` is already true, the callback auto-links that account, activates any
+eligible retroactive freemium trial, and mints a standard FreeLingo refresh-token session. A match
+on an unverified account, or on more than one account, redirects to `/login` with
+`oidc_error=account_conflict` without linking. When `EMAIL_ENABLED=false`, local accounts are
+created verified, so this gate relies on the IdP-verified email match alone. Brand-new OIDC users are checked
 against `BLOCKED_EMAIL_DOMAINS` and `ALLOW_REGISTRATION` (accepting a preserved `invite` token when
 closed) and redirected with an `httpOnly` `oidc_pending` cookie to `/register/oidc` to confirm
 `username`, `display_name`, `native_language`, and Terms/Privacy acceptance before account creation
@@ -76,8 +79,12 @@ and atomic invite consumption. `POST /api/auth/oidc/complete` emits `LearningEve
 for parity with local registration. Logout stays local-only and clears both `refresh_token` and
 `oidc_pending`.
 
-Account email addresses are read-only after creation: `PATCH /api/auth/me` rejects attempts to change
-email with HTTP 403, and Settings renders the email field read-only. Password changes via
+Account email addresses are read-only once set: `PATCH /api/auth/me` rejects attempts to change an
+existing email with HTTP 403, and Settings renders the email field read-only. Accounts without an
+email (for example, admin-created ones) may set one once through `PATCH /api/auth/me`, and Settings
+renders the field editable only in that case. The added email is stored unverified and a
+verification email is sent when `EMAIL_ENABLED=true`; when `EMAIL_ENABLED=false` it is stored
+verified, matching registration. Password changes via
 `PATCH /api/auth/me` are rejected with HTTP 403 when `LOCAL_AUTH_ENABLED=false` or the account has no
 local password, and Settings hides password inputs accordingly while showing a read-only SSO indicator
 for OIDC-linked accounts.

@@ -628,7 +628,8 @@
       "submit": "Completa registrazione",
       "cancelToLogin": "Torna all'accesso",
       "expired": "Questa sessione di registrazione è scaduta. Accedi di nuovo.",
-      "loadError": "Impossibile caricare la sessione di registrazione. Riprova."
+      "loadError": "Impossibile caricare la sessione di registrazione. Riprova.",
+      "alreadyRegistered": "Questo account è già registrato. Accedi di nuovo con {provider}."
     },
     "verifyEmail": {
       "title": "Verifica e-mail",
@@ -680,6 +681,9 @@
     "avatarSizeError": "Immagine troppo grande (max 2 MB)",
     "displayName": "Nome visualizzato",
     "email": "E-mail",
+    "emailAddHint": "Aggiungi un indirizzo e-mail per recuperare la password. Ti invieremo un link di verifica. Una volta salvato, non potrà essere modificato.",
+    "emailTaken": "Questo indirizzo e-mail è già in uso.",
+    "emailInvalid": "Inserisci un indirizzo e-mail valido.",
     "oidcLinkedLabel": "Single Sign-On",
     "oidcLinkedProvider": "Connesso tramite {provider}",
     "oidcLinkedGeneric": "Connesso tramite OIDC",

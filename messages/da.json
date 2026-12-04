@@ -628,7 +628,8 @@
       "submit": "Fuldfør registrering",
       "cancelToLogin": "Tilbage til login",
       "expired": "Denne registreringssession er udløbet. Log ind igen.",
-      "loadError": "Kunne ikke indlæse din registreringssession. Prøv igen."
+      "loadError": "Kunne ikke indlæse din registreringssession. Prøv igen.",
+      "alreadyRegistered": "Denne konto er allerede registreret. Log ind igen med {provider}."
     },
     "verifyEmail": {
       "title": "Bekræft e-mailadresse",
@@ -680,6 +681,9 @@
     "avatarSizeError": "Billedet er for stort (højst 2 MB)",
     "displayName": "Visningsnavn",
     "email": "E-mailadresse",
+    "emailAddHint": "Tilføj en e-mailadresse til gendannelse af adgangskode. Vi sender et bekræftelseslink. Når den er gemt, kan den ikke ændres.",
+    "emailTaken": "Den e-mailadresse er allerede i brug.",
+    "emailInvalid": "Indtast en gyldig e-mailadresse.",
     "oidcLinkedLabel": "Single Sign-On",
     "oidcLinkedProvider": "Forbundet via {provider}",
     "oidcLinkedGeneric": "Forbundet via OIDC",

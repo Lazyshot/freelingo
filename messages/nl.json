@@ -628,7 +628,8 @@
       "submit": "Registratie voltooien",
       "cancelToLogin": "Terug naar inloggen",
       "expired": "Deze registratiesessie is verlopen. Log opnieuw in.",
-      "loadError": "Kan je registratiesessie niet laden. Probeer het opnieuw."
+      "loadError": "Kan je registratiesessie niet laden. Probeer het opnieuw.",
+      "alreadyRegistered": "Dit account is al geregistreerd. Log opnieuw in met {provider}."
     },
     "verifyEmail": {
       "title": "E-mailverificatie",
@@ -680,6 +681,9 @@
     "avatarSizeError": "Afbeelding te groot (max. 2 MB)",
     "displayName": "Weergavenaam",
     "email": "E-mail",
+    "emailAddHint": "Voeg een e-mailadres toe om je wachtwoord te kunnen herstellen. We sturen je een verificatielink. Na opslaan kan het niet meer worden gewijzigd.",
+    "emailTaken": "Dit e-mailadres is al in gebruik.",
+    "emailInvalid": "Voer een geldig e-mailadres in.",
     "oidcLinkedLabel": "Single Sign-On",
     "oidcLinkedProvider": "Verbonden via {provider}",
     "oidcLinkedGeneric": "Verbonden via OIDC",

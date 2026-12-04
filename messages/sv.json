@@ -628,7 +628,8 @@
       "submit": "Slutför registrering",
       "cancelToLogin": "Tillbaka till inloggningen",
       "expired": "Den här registreringssessionen har gått ut. Logga in igen.",
-      "loadError": "Det gick inte att läsa in din registreringssession. Försök igen."
+      "loadError": "Det gick inte att läsa in din registreringssession. Försök igen.",
+      "alreadyRegistered": "Det här kontot är redan registrerat. Logga in igen med {provider}."
     },
     "verifyEmail": {
       "title": "Bekräfta e-postadress",
@@ -680,6 +681,9 @@
     "avatarSizeError": "Bilden är för stor (högst 2 MB)",
     "displayName": "Visningsnamn",
     "email": "E-postadress",
+    "emailAddHint": "Lägg till en e-postadress för att kunna återställa ditt lösenord. Vi skickar en verifieringslänk. När den har sparats kan den inte ändras.",
+    "emailTaken": "E-postadressen används redan.",
+    "emailInvalid": "Ange en giltig e-postadress.",
     "oidcLinkedLabel": "Enkel inloggning",
     "oidcLinkedProvider": "Ansluten via {provider}",
     "oidcLinkedGeneric": "Ansluten via OIDC",

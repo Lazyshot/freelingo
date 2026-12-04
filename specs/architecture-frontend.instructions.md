@@ -51,7 +51,7 @@ to check application and test code together.
   interception, and links to `/terms` and `/privacy` with `from=register-oidc`. `useConfigStore`
   exposes `localAuthEnabled`, `oidcEnabled`, and `oidcProviderName`; `useAuthStore` `User` includes
   `has_password` and `oidc_linked` for read-only SSO status and conditional password fields in
-  `ProfileSection` (where email is read-only for all accounts).
+  `ProfileSection` (where email is editable only for accounts without one, and read-only otherwise).
 - `(app)`: authenticated shell and learning, resources, account, community, and administration pages.
 - `/grammar-practice`, `/grammar-practice/[topicId]`, and `/grammar-practice/sessions/[uuid]`:
   personal grammar library, topic history/statistics, and saved practice. Grammar resource detail

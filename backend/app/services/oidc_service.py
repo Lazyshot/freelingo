@@ -9,7 +9,7 @@ import secrets
 import time
 from dataclasses import dataclass
 from typing import Any
-from urllib.parse import quote, urlencode, urlparse
+from urllib.parse import quote_plus, urlencode, urlparse
 
 import httpx
 import jwt
@@ -80,6 +80,21 @@ def _validate_http_url(url: object, field_name: str) -> str:
     if parsed.scheme not in ("http", "https") or not parsed.netloc:
         raise OidcProviderError(f"OIDC metadata invalid {field_name}")
     return cleaned
+
+
+_ALG_KEY_TYPES = {"RS": "RSA", "PS": "RSA", "ES": "EC", "Ed": "OKP"}
+_EC_ALG_CURVES = {"ES256": "P-256", "ES384": "P-384", "ES512": "P-521"}
+
+
+def _is_key_compatible_with_alg(key: PyJWK, alg: str) -> bool:
+    jwk_data = key._jwk_data  # noqa: SLF001
+    jwk_alg = jwk_data.get("alg")
+    if jwk_alg is not None and jwk_alg != alg:
+        return False
+    if jwk_data.get("kty") != _ALG_KEY_TYPES.get(alg[:2]):
+        return False
+    expected_curve = _EC_ALG_CURVES.get(alg)
+    return expected_curve is None or jwk_data.get("crv") == expected_curve
 
 
 def _normalize_verified_email(raw_email: object) -> str:
@@ -271,18 +286,14 @@ class OidcService:
             self._jwks_expires_at = time.monotonic() + _CACHE_TTL_SECONDS
             return jwks
 
-    def _select_signing_key(self, jwks: PyJWKSet, kid: str | None) -> PyJWK | None:
+    def _select_signing_keys(self, jwks: PyJWKSet, kid: str | None, alg: str) -> list[PyJWK]:
         signing_keys = [
-            key for key in jwks.keys if key._jwk_data.get("use") in (None, "sig")  # noqa: SLF001
+            key for key in jwks.keys if key._jwk_data.get("use") != "enc"  # noqa: SLF001
         ]
         if kid:
-            for key in signing_keys:
-                if key.key_id == kid:
-                    return key
-            return None
-        if len(signing_keys) == 1:
-            return signing_keys[0]
-        return None
+            return [key for key in signing_keys if key.key_id == kid][:1]
+        # Without a kid, try every signing key compatible with the header algorithm.
+        return [key for key in signing_keys if _is_key_compatible_with_alg(key, alg)]
 
     async def exchange_code(
         self,
@@ -308,8 +319,8 @@ class OidcService:
         )
         if use_basic:
             # RFC 6749 §2.3.1 requires application/x-www-form-urlencoded encoding before base64.
-            encoded_id = quote(client_id, safe="")
-            encoded_secret = quote(client_secret, safe="")
+            encoded_id = quote_plus(client_id, safe="")
+            encoded_secret = quote_plus(client_secret, safe="")
             basic_raw = f"{encoded_id}:{encoded_secret}".encode("ascii")
             headers["Authorization"] = f"Basic {base64.b64encode(basic_raw).decode('ascii')}"
         else:
@@ -361,26 +372,34 @@ class OidcService:
             raise OidcTokenError("Invalid ID token kid header")
 
         jwks = await self._get_jwks(metadata.jwks_uri)
-        signing_key = self._select_signing_key(jwks, kid)
-        if signing_key is None:
+        candidate_keys = self._select_signing_keys(jwks, kid, alg)
+        if not candidate_keys:
             jwks = await self._get_jwks(metadata.jwks_uri, force_refresh=True)
-            signing_key = self._select_signing_key(jwks, kid)
-        if signing_key is None:
+            candidate_keys = self._select_signing_keys(jwks, kid, alg)
+        if not candidate_keys:
             raise OidcTokenError("No matching OIDC signing key found")
 
         client_id = settings.OIDC_CLIENT_ID.strip()
-        try:
-            claims = jwt.decode(
-                id_token,
-                signing_key.key,
-                algorithms=[alg],
-                audience=client_id,
-                issuer=metadata.issuer,
-                leeway=30,
-                options={"require": ["exp", "iat", "iss", "sub", "aud", "nonce"]},
-            )
-        except jwt.InvalidTokenError as exc:
-            raise OidcTokenError("ID token verification failed") from exc
+        claims: dict[str, Any] | None = None
+        for signing_key in candidate_keys:
+            try:
+                claims = jwt.decode(
+                    id_token,
+                    signing_key.key,
+                    algorithms=[alg],
+                    audience=client_id,
+                    issuer=metadata.issuer,
+                    leeway=30,
+                    options={"require": ["exp", "iat", "iss", "sub", "aud", "nonce"]},
+                )
+            except jwt.InvalidSignatureError, jwt.InvalidKeyError:
+                # Signature is checked before claims, so try the next candidate key.
+                continue
+            except jwt.InvalidTokenError as exc:
+                raise OidcTokenError("ID token verification failed") from exc
+            break
+        if claims is None:
+            raise OidcTokenError("ID token verification failed")
 
         aud = claims.get("aud")
         azp = claims.get("azp")
