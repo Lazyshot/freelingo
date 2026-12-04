@@ -50,7 +50,8 @@ to check application and test code together.
   against `/api/auth/oidc/pending` and `/api/auth/oidc/complete` to avoid `apiFetch` 401 refresh
   interception, and links to `/terms` and `/privacy` with `from=register-oidc`. `useConfigStore`
   exposes `localAuthEnabled`, `oidcEnabled`, and `oidcProviderName`; `useAuthStore` `User` includes
-  `has_password` and `oidc_linked` for read-only SSO status and conditional password fields in
+  `has_password` and `oidc_linked` for SSO status, conditional password fields, and explicit
+  authenticated SSO linking (`POST /api/auth/oidc/link` plus `?oidc_link=` feedback) in
   `ProfileSection` (where email is editable only for accounts without one, and read-only otherwise).
 - `(app)`: authenticated shell and learning, resources, account, community, and administration pages.
 - `/grammar-practice`, `/grammar-practice/[topicId]`, and `/grammar-practice/sessions/[uuid]`:

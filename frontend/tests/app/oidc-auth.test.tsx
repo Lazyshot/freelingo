@@ -132,10 +132,15 @@ describe('OIDC frontend authentication flows', () => {
     const { container } = render(<OidcCompletePage />)
     await waitFor(() =>
       expect(
-        screen.getByDisplayValue('alice@example.com')
-      ).toBeInTheDocument()
+        screen.getByLabelText('auth.register.email')
+      ).toHaveValue('alice@example.com')
     )
-    expect(screen.getByDisplayValue('alice@example.com')).toBeDisabled()
+    expect(screen.getByLabelText('auth.register.email')).toBeDisabled()
+    expect(screen.getByLabelText('auth.register.username')).toHaveValue('alice')
+    expect(screen.getByLabelText('auth.register.displayName')).toHaveValue(
+      'Alice'
+    )
+    expect(screen.getByLabelText('auth.register.nativeLanguage')).toBeDefined()
 
     fireEvent.click(screen.getByRole('checkbox'))
     await act(async () => {
@@ -175,5 +180,103 @@ describe('OIDC frontend authentication flows', () => {
       screen.getByText('settings.oidcLinkedProvider:{"provider":"Authentik"}')
     ).toBeInTheDocument()
     expect(screen.queryByText('settings.newPassword')).not.toBeInTheDocument()
+  })
+
+  it('starts authenticated OIDC linking from ProfileSection when unlinked', async () => {
+    const assignMock = vi.fn()
+    vi.stubGlobal('location', {
+      ...window.location,
+      assign: assignMock,
+      search: '',
+      pathname: '/settings',
+      hash: '#account',
+    })
+    vi.mocked(fetch).mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          authorization_url: 'https://idp.example.com/authorize?state=abc',
+        }),
+        { status: 200 }
+      )
+    )
+    useConfigStore.setState({
+      loaded: true,
+      localAuthEnabled: true,
+      oidcEnabled: true,
+      oidcProviderName: 'Authentik',
+    })
+    useAuthStore.setState({
+      accessToken: 'token',
+      user: {
+        id: 1,
+        username: 'alice',
+        displayName: 'Alice',
+        email: 'alice@example.com',
+        role: 'user',
+        native_language: 'en',
+        has_password: true,
+        oidc_linked: false,
+        conversation_max_duration: 1800,
+        conversation_inactivity_timeout: 180,
+      },
+    })
+
+    render(<ProfileSection />)
+    const linkBtn = screen.getByRole('button', {
+      name: 'settings.oidcLinkAction:{"provider":"Authentik"}',
+    })
+    fireEvent.click(linkBtn)
+
+    await waitFor(() =>
+      expect(assignMock).toHaveBeenCalledWith(
+        'https://idp.example.com/authorize?state=abc'
+      )
+    )
+    expect(fetch).toHaveBeenCalledWith(
+      '/api/auth/oidc/link',
+      expect.objectContaining({ method: 'POST', credentials: 'include' })
+    )
+  })
+
+  it('shows localized OIDC link banner from URL query and strips oidc_link param', async () => {
+    const replaceStateSpy = vi
+      .spyOn(window.history, 'replaceState')
+      .mockImplementation(() => {})
+    vi.stubGlobal('location', {
+      ...window.location,
+      search: '?oidc_link=conflict',
+      pathname: '/settings',
+      hash: '#account',
+    })
+    useConfigStore.setState({
+      loaded: true,
+      localAuthEnabled: true,
+      oidcEnabled: true,
+      oidcProviderName: 'Authentik',
+    })
+    useAuthStore.setState({
+      accessToken: 'token',
+      user: {
+        id: 1,
+        username: 'alice',
+        displayName: 'Alice',
+        email: 'alice@example.com',
+        role: 'user',
+        native_language: 'en',
+        has_password: true,
+        oidc_linked: false,
+        conversation_max_duration: 1800,
+        conversation_inactivity_timeout: 180,
+      },
+    })
+
+    render(<ProfileSection />)
+    await waitFor(() =>
+      expect(
+        screen.getByText('✕ settings.oidcLinkErrorConflict')
+      ).toBeInTheDocument()
+    )
+    expect(replaceStateSpy).toHaveBeenCalledWith(null, '', '/settings#account')
+    replaceStateSpy.mockRestore()
   })
 })

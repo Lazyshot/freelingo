@@ -22,6 +22,7 @@ from app.core.config import settings
 logger = get_logger(__name__)
 
 _CACHE_TTL_SECONDS = 3600.0
+_JWKS_FORCE_REFRESH_COOLDOWN_SECONDS = 60.0
 _ALLOWED_ID_TOKEN_ALGS = (
     "RS256",
     "RS384",
@@ -72,12 +73,13 @@ class OidcUserClaims:
     display_name: str | None
 
 
-def _validate_http_url(url: object, field_name: str) -> str:
+def _validate_oidc_url(url: object, field_name: str) -> str:
     if not isinstance(url, str) or not url.strip():
         raise OidcProviderError(f"OIDC metadata missing {field_name}")
     cleaned = url.strip()
     parsed = urlparse(cleaned)
-    if parsed.scheme not in ("http", "https") or not parsed.netloc:
+    allowed_schemes = ("http", "https") if settings.OIDC_ALLOW_INSECURE_HTTP else ("https",)
+    if parsed.scheme not in allowed_schemes or not parsed.netloc:
         raise OidcProviderError(f"OIDC metadata invalid {field_name}")
     return cleaned
 
@@ -153,6 +155,7 @@ class OidcService:
         self._jwks: PyJWKSet | None = None
         self._jwks_uri: str = ""
         self._jwks_expires_at: float = 0.0
+        self._jwks_last_force_refresh: float = float("-inf")
 
     def reset_cache(self) -> None:
         self._metadata = None
@@ -161,6 +164,7 @@ class OidcService:
         self._jwks = None
         self._jwks_uri = ""
         self._jwks_expires_at = 0.0
+        self._jwks_last_force_refresh = float("-inf")
 
     def _client(self) -> httpx.AsyncClient:
         return httpx.AsyncClient(
@@ -209,18 +213,18 @@ class OidcService:
             if not isinstance(payload, dict):
                 raise OidcProviderError("OIDC discovery payload must be a JSON object")
 
-            issuer = _validate_http_url(payload.get("issuer"), "issuer")
+            issuer = _validate_oidc_url(payload.get("issuer"), "issuer")
             if issuer.rstrip("/") != configured_issuer.rstrip("/"):
                 raise OidcProviderError("OIDC discovery issuer does not match OIDC_ISSUER_URL")
 
-            authorization_endpoint = _validate_http_url(
+            authorization_endpoint = _validate_oidc_url(
                 payload.get("authorization_endpoint"), "authorization_endpoint"
             )
-            token_endpoint = _validate_http_url(payload.get("token_endpoint"), "token_endpoint")
-            jwks_uri = _validate_http_url(payload.get("jwks_uri"), "jwks_uri")
+            token_endpoint = _validate_oidc_url(payload.get("token_endpoint"), "token_endpoint")
+            jwks_uri = _validate_oidc_url(payload.get("jwks_uri"), "jwks_uri")
             raw_userinfo = payload.get("userinfo_endpoint")
             userinfo_endpoint = (
-                _validate_http_url(raw_userinfo, "userinfo_endpoint")
+                _validate_oidc_url(raw_userinfo, "userinfo_endpoint")
                 if raw_userinfo is not None
                 else None
             )
@@ -244,6 +248,11 @@ class OidcService:
             self._metadata_expires_at = time.monotonic() + _CACHE_TTL_SECONDS
             return metadata
 
+    def _can_force_refresh_jwks(self) -> bool:
+        return (
+            time.monotonic() - self._jwks_last_force_refresh >= _JWKS_FORCE_REFRESH_COOLDOWN_SECONDS
+        )
+
     async def _get_jwks(self, jwks_uri: str, *, force_refresh: bool = False) -> PyJWKSet:
         now = time.monotonic()
         if (
@@ -261,6 +270,13 @@ class OidcService:
                 and self._jwks is not None
                 and self._jwks_uri == jwks_uri
                 and now < self._jwks_expires_at
+            ):
+                return self._jwks
+            if (
+                force_refresh
+                and self._jwks is not None
+                and self._jwks_uri == jwks_uri
+                and not self._can_force_refresh_jwks()
             ):
                 return self._jwks
 
@@ -281,9 +297,12 @@ class OidcService:
             except (ValueError, jwt.PyJWKSetError, KeyError, TypeError) as exc:
                 raise OidcProviderError("Invalid OIDC JWKS payload") from exc
 
+            fetched_at = time.monotonic()
             self._jwks = jwks
             self._jwks_uri = jwks_uri
-            self._jwks_expires_at = time.monotonic() + _CACHE_TTL_SECONDS
+            self._jwks_expires_at = fetched_at + _CACHE_TTL_SECONDS
+            if force_refresh:
+                self._jwks_last_force_refresh = fetched_at
             return jwks
 
     def _select_signing_keys(self, jwks: PyJWKSet, kid: str | None, alg: str) -> list[PyJWK]:
@@ -351,6 +370,33 @@ class OidcService:
             raise OidcProviderError("OIDC token response missing id_token")
         return payload
 
+    def _decode_with_candidates(
+        self,
+        *,
+        id_token: str,
+        candidate_keys: list[PyJWK],
+        alg: str,
+        client_id: str,
+        issuer: str,
+    ) -> dict[str, Any] | None:
+        for signing_key in candidate_keys:
+            try:
+                return jwt.decode(
+                    id_token,
+                    signing_key.key,
+                    algorithms=[alg],
+                    audience=client_id,
+                    issuer=issuer,
+                    leeway=30,
+                    options={"require": ["exp", "iat", "iss", "sub", "aud", "nonce"]},
+                )
+            except jwt.InvalidSignatureError, jwt.InvalidKeyError:
+                # Signature is checked before claims, so try the next candidate key.
+                continue
+            except jwt.InvalidTokenError as exc:
+                raise OidcTokenError("ID token verification failed") from exc
+        return None
+
     async def verify_id_token(
         self,
         *,
@@ -373,31 +419,34 @@ class OidcService:
 
         jwks = await self._get_jwks(metadata.jwks_uri)
         candidate_keys = self._select_signing_keys(jwks, kid, alg)
-        if not candidate_keys:
+        refreshed = False
+        if not candidate_keys and self._can_force_refresh_jwks():
             jwks = await self._get_jwks(metadata.jwks_uri, force_refresh=True)
+            refreshed = True
             candidate_keys = self._select_signing_keys(jwks, kid, alg)
         if not candidate_keys:
             raise OidcTokenError("No matching OIDC signing key found")
 
         client_id = settings.OIDC_CLIENT_ID.strip()
-        claims: dict[str, Any] | None = None
-        for signing_key in candidate_keys:
-            try:
-                claims = jwt.decode(
-                    id_token,
-                    signing_key.key,
-                    algorithms=[alg],
-                    audience=client_id,
+        claims = self._decode_with_candidates(
+            id_token=id_token,
+            candidate_keys=candidate_keys,
+            alg=alg,
+            client_id=client_id,
+            issuer=metadata.issuer,
+        )
+        if claims is None and not refreshed and self._can_force_refresh_jwks():
+            # Handle key rotation when a provider omits or reuses kid.
+            jwks = await self._get_jwks(metadata.jwks_uri, force_refresh=True)
+            candidate_keys = self._select_signing_keys(jwks, kid, alg)
+            if candidate_keys:
+                claims = self._decode_with_candidates(
+                    id_token=id_token,
+                    candidate_keys=candidate_keys,
+                    alg=alg,
+                    client_id=client_id,
                     issuer=metadata.issuer,
-                    leeway=30,
-                    options={"require": ["exp", "iat", "iss", "sub", "aud", "nonce"]},
                 )
-            except jwt.InvalidSignatureError, jwt.InvalidKeyError:
-                # Signature is checked before claims, so try the next candidate key.
-                continue
-            except jwt.InvalidTokenError as exc:
-                raise OidcTokenError("ID token verification failed") from exc
-            break
         if claims is None:
             raise OidcTokenError("ID token verification failed")
 

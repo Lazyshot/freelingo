@@ -88,6 +88,85 @@ export function ProfileSection({ title }: { title?: string } = {}) {
   const fileInputRef = useRef<HTMLInputElement>(null)
   const [avatarUploading, setAvatarUploading] = useState(false)
   const [avatarError, setAvatarError] = useState<string | null>(null)
+  const [linkingOidc, setLinkingOidc] = useState(false)
+  const [oidcLinkResult, setOidcLinkResult] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    const params = new URLSearchParams(window.location.search)
+    const linkStatus = params.get('oidc_link')
+    if (!linkStatus) return
+    setOidcLinkResult(linkStatus)
+    params.delete('oidc_link')
+    const query = params.toString()
+    const cleanUrl = `${window.location.pathname}${query ? `?${query}` : ''}${window.location.hash}`
+    window.history.replaceState(null, '', cleanUrl)
+  }, [])
+
+  const oidcLinkBanner: { type: 'ok' | 'err'; text: string } | null =
+    oidcLinkResult === null
+      ? null
+      : oidcLinkResult === 'linked'
+        ? {
+            type: 'ok',
+            text: t('oidcLinkSuccess', { provider: oidcProviderName }),
+          }
+        : {
+            type: 'err',
+            text:
+              oidcLinkResult === 'cancelled'
+                ? t('oidcLinkErrorCancelled')
+                : oidcLinkResult === 'email_unverified'
+                  ? t('oidcLinkErrorEmailUnverified')
+                  : oidcLinkResult === 'conflict'
+                    ? t('oidcLinkErrorConflict')
+                    : oidcLinkResult === 'session_mismatch'
+                      ? t('oidcLinkErrorSessionMismatch')
+                      : t('oidcLinkErrorProvider'),
+          }
+
+  async function handleLinkOidc() {
+    if (linkingOidc) return
+    const { sessionVersion } = useAuthStore.getState()
+    setLinkingOidc(true)
+    setOidcLinkResult(null)
+    try {
+      const res = await apiFetch('/api/auth/oidc/link', { method: 'POST' })
+      if (useAuthStore.getState().sessionVersion !== sessionVersion) return
+      if (!res.ok) {
+        const data = await res.json().catch(() => null)
+        if (useAuthStore.getState().sessionVersion !== sessionVersion) return
+        if (res.status === 409) {
+          setOidcLinkResult(
+            data?.detail === 'auth_context_changed'
+              ? 'session_mismatch'
+              : 'conflict'
+          )
+        } else {
+          setOidcLinkResult('provider_error')
+        }
+        return
+      }
+      const data = await res.json()
+      if (useAuthStore.getState().sessionVersion !== sessionVersion) return
+      if (
+        typeof data?.authorization_url === 'string' &&
+        data.authorization_url
+      ) {
+        window.location.assign(data.authorization_url)
+        return
+      }
+      setOidcLinkResult('provider_error')
+    } catch {
+      if (useAuthStore.getState().sessionVersion === sessionVersion) {
+        setOidcLinkResult('provider_error')
+      }
+    } finally {
+      if (useAuthStore.getState().sessionVersion === sessionVersion) {
+        setLinkingOidc(false)
+      }
+    }
+  }
 
   useEffect(() => {
     if (user) {
@@ -337,16 +416,39 @@ export function ProfileSection({ title }: { title?: string } = {}) {
         )}
       </div>
 
-      {user?.oidc_linked && (
-        <div className="border-fl-border bg-fl-bg flex items-center justify-between gap-3 border px-4 py-3">
-          <span className="text-fl-muted-2 font-mono text-xs tracking-widest uppercase">
-            {t('oidcLinkedLabel')}
-          </span>
-          <span className="text-fl-fg font-mono text-xs">
-            {oidcEnabled
-              ? t('oidcLinkedProvider', { provider: oidcProviderName })
-              : t('oidcLinkedGeneric')}
-          </span>
+      {(user?.oidc_linked || oidcEnabled) && (
+        <div className="space-y-2">
+          <div className="border-fl-border bg-fl-bg flex flex-wrap items-center justify-between gap-3 border px-4 py-3">
+            <span className="text-fl-muted-2 font-mono text-xs tracking-widest uppercase">
+              {t('oidcLinkedLabel')}
+            </span>
+            {user?.oidc_linked ? (
+              <span className="text-fl-fg font-mono text-xs">
+                {oidcEnabled
+                  ? t('oidcLinkedProvider', { provider: oidcProviderName })
+                  : t('oidcLinkedGeneric')}
+              </span>
+            ) : (
+              <button
+                type="button"
+                onClick={handleLinkOidc}
+                disabled={linkingOidc}
+                className="border-fl-border text-fl-fg hover:border-fl-border-2 hover:bg-fl-surface border px-3 py-1.5 font-mono text-xs tracking-widest uppercase transition-colors disabled:opacity-40"
+              >
+                {linkingOidc
+                  ? t('oidcLinking')
+                  : t('oidcLinkAction', { provider: oidcProviderName })}
+              </button>
+            )}
+          </div>
+          {oidcLinkBanner && (
+            <div
+              className={`border px-4 py-3 font-mono text-xs ${oidcLinkBanner.type === 'ok' ? 'border-fl-border text-fl-muted-1' : 'border-fl-error/40 text-fl-error'}`}
+            >
+              {oidcLinkBanner.type === 'ok' ? '✓ ' : '✕ '}
+              {oidcLinkBanner.text}
+            </div>
+          )}
         </div>
       )}
 

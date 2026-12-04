@@ -383,7 +383,12 @@ async def test_patch_me_sets_email_when_none(client, db_session, mock_redis, mon
     args, kwargs = send_mock.await_args
     assert args[0] == "added@test.com"
     token = args[2]
-    assert await mock_redis.get(f"verify_email:{token}") == str(user.id)
+    import json
+
+    assert json.loads(await mock_redis.get(f"verify_email:{token}")) == {
+        "user_id": user.id,
+        "email": "added@test.com",
+    }
     assert kwargs["locale"] == "es"
 
 
@@ -701,6 +706,108 @@ async def test_verify_email_token_consumed_after_use(client, db_session, mock_re
     # Second call: token already consumed
     r2 = await client.get(f"/api/auth/verify-email?token={token}")
     assert r2.status_code == 400
+
+
+@pytest.mark.asyncio
+async def test_verify_email_rejects_token_bound_to_different_email(client, db_session, mock_redis):
+    """A verification token bound to email A must not verify a user whose email is B."""
+    import json
+
+    from app.core.security import hash_password
+    from app.models.user import User
+
+    user = User(
+        username="mismatch_verify",
+        email="actual@test.com",
+        display_name="Mismatch",
+        hashed_password=hash_password("Test1234!@"),
+        native_language="en",
+        target_language="en-GB",
+        role="user",
+        is_active=True,
+        is_verified=False,
+    )
+    db_session.add(user)
+    await db_session.commit()
+    await db_session.refresh(user)
+
+    token = "bound-other-email"
+    await mock_redis.setex(
+        f"verify_email:{token}",
+        86400,
+        json.dumps({"user_id": user.id, "email": "other@test.com"}),
+    )
+
+    res = await client.get(f"/api/auth/verify-email?token={token}")
+    assert res.status_code == 400
+    await db_session.refresh(user)
+    assert user.is_verified is False
+    assert await mock_redis.get(f"verify_email:{token}") is None
+
+
+@pytest.mark.asyncio
+async def test_logout_clears_oidc_tx_and_pending_cookies(client, mock_redis):
+    client.cookies.set("oidc_tx", "tx-nonce", path="/api/auth/oidc")
+    client.cookies.set("oidc_pending", "pending-tok", path="/api/auth/oidc")
+    res = await client.post("/api/auth/logout")
+    assert res.status_code == 200
+    set_cookies = ";".join(res.headers.get_list("set-cookie"))
+    assert "oidc_tx=" in set_cookies
+    assert "oidc_pending=" in set_cookies
+
+
+@pytest.mark.asyncio
+async def test_local_register_normalizes_email_and_preserves_invite_on_conflict(
+    client, db_session, mock_redis, monkeypatch
+):
+    from app.core.config import settings
+    from app.core.security import hash_password
+    from app.models.user import User
+
+    monkeypatch.setattr(settings, "ALLOW_REGISTRATION", False)
+    db_session.add(
+        User(
+            username="taken_local",
+            email="existing@test.com",
+            display_name="Existing",
+            hashed_password=hash_password("Test1234!@"),
+            native_language="en",
+            target_language="en-GB",
+            role="user",
+            is_active=True,
+        )
+    )
+    await db_session.commit()
+
+    await mock_redis.setex("invite:local-inv", 3600, "1")
+    conflict = await client.post(
+        "/api/auth/register",
+        json={
+            "username": "taken_local",
+            "email": "Mixed.Case@Test.COM",
+            "password": "Test1234!@",
+            "native_language": "en",
+            "invite_token": "local-inv",
+        },
+    )
+    assert conflict.status_code == 409
+    assert await mock_redis.get("invite:local-inv") == "1"
+
+    ok = await client.post(
+        "/api/auth/register",
+        json={
+            "username": "free_local",
+            "email": "Mixed.Case@Test.COM",
+            "password": "Test1234!@",
+            "native_language": "en",
+            "invite_token": "local-inv",
+        },
+    )
+    assert ok.status_code == 200
+    assert await mock_redis.get("invite:local-inv") is None
+    created = await db_session.get(User, ok.json()["id"])
+    assert created is not None
+    assert created.email == "mixed.case@test.com"
 
 
 @pytest.mark.asyncio

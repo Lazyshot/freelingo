@@ -46,6 +46,7 @@ flashcard CRUD/review, library reads, suspension and reverse-side preferences, a
 - `POST /api/auth/forgot-password`: `5/minute`.
 - `POST /api/auth/reset-password`: `5/minute`.
 - `GET /api/auth/oidc/login`: `10/minute`.
+- `POST /api/auth/oidc/link`: `10/minute`.
 - `GET /api/auth/oidc/callback`: `10/minute`.
 - `GET /api/auth/oidc/pending`: `30/minute`.
 - `POST /api/auth/oidc/complete`: `5/minute`.

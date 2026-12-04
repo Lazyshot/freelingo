@@ -20,6 +20,7 @@ class Settings(BaseSettings):
     OIDC_SCOPES: str = "openid email profile"
     OIDC_PROVIDER_NAME: str = "SSO"
     OIDC_HTTP_TIMEOUT_SECONDS: float = Field(default=10.0, gt=0, allow_inf_nan=False)
+    OIDC_ALLOW_INSECURE_HTTP: bool = False
     FIRST_USER_IS_ADMIN: bool = True
     BLOCKED_EMAIL_DOMAINS: list[str] = []
     LLM_PROVIDER: Literal["ollama", "openai", "anthropic", "deepseek"] = "ollama"
@@ -123,8 +124,14 @@ class Settings(BaseSettings):
         if missing:
             raise ValueError(f"OIDC_ENABLED requires: {', '.join(missing)}")
         issuer = urlparse(self.OIDC_ISSUER_URL.strip())
-        if issuer.scheme not in ("http", "https") or not issuer.netloc:
-            raise ValueError("OIDC_ISSUER_URL must be a valid http(s) URL")
+        allowed_oidc_schemes = ("http", "https") if self.OIDC_ALLOW_INSECURE_HTTP else ("https",)
+        if issuer.scheme not in allowed_oidc_schemes or not issuer.netloc:
+            if not self.OIDC_ALLOW_INSECURE_HTTP and issuer.scheme == "http":
+                raise ValueError(
+                    "OIDC_ISSUER_URL must use https "
+                    "(set OIDC_ALLOW_INSECURE_HTTP=true for local development)"
+                )
+            raise ValueError("OIDC_ISSUER_URL must be a valid https URL")
         redirect_uri = urlparse(self.resolved_oidc_redirect_uri)
         if redirect_uri.scheme not in ("http", "https") or not redirect_uri.netloc:
             raise ValueError("OIDC_REDIRECT_URI (or APP_BASE_URL) must be a valid http(s) URL")

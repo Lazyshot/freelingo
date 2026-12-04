@@ -127,10 +127,12 @@ to `subscriptions-freemium.instructions.md`.
 
 Both Compose files forward `LOCAL_AUTH_ENABLED` and the OIDC configuration variables exclusively to
 the backend: `OIDC_ENABLED`, `OIDC_ISSUER_URL`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`,
-`OIDC_REDIRECT_URI`, `OIDC_SCOPES`, `OIDC_PROVIDER_NAME`, and `OIDC_HTTP_TIMEOUT_SECONDS`. All are
-documented in `.env.example`. Startup validation in `backend/app/core/config.py` rejects booting
-with both `LOCAL_AUTH_ENABLED=false` and `OIDC_ENABLED=false`; discovery and JWKS fetches remain
-lazy so IdP startup ordering does not block backend boot.
+`OIDC_REDIRECT_URI`, `OIDC_SCOPES`, `OIDC_PROVIDER_NAME`, `OIDC_HTTP_TIMEOUT_SECONDS`, and
+`OIDC_ALLOW_INSECURE_HTTP`. All are documented in `.env.example`. Startup validation in
+`backend/app/core/config.py` rejects booting with both `LOCAL_AUTH_ENABLED=false` and
+`OIDC_ENABLED=false` or with a plain `http://` `OIDC_ISSUER_URL` unless
+`OIDC_ALLOW_INSECURE_HTTP=true`; discovery and JWKS fetches remain lazy so IdP startup ordering
+does not block backend boot.
 
 Freemium defaults remain in backend `Settings`, the Compose interpolation fallbacks, and `.env.example`;
 explicit environment overrides remain authoritative. Keep these sources aligned when changing defaults.

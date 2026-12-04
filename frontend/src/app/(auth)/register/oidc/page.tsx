@@ -301,10 +301,14 @@ function OidcCompleteForm() {
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <label className="text-fl-muted-2 mb-2 block font-mono text-xs tracking-widest uppercase">
+              <label
+                htmlFor="oidc-email"
+                className="text-fl-muted-2 mb-2 block font-mono text-xs tracking-widest uppercase"
+              >
                 {tRegister('email')}
               </label>
               <input
+                id="oidc-email"
                 type="email"
                 value={pending.email}
                 readOnly
@@ -314,10 +318,14 @@ function OidcCompleteForm() {
             </div>
 
             <div>
-              <label className="text-fl-muted-2 mb-2 block font-mono text-xs tracking-widest uppercase">
+              <label
+                htmlFor="oidc-username"
+                className="text-fl-muted-2 mb-2 block font-mono text-xs tracking-widest uppercase"
+              >
                 {tRegister('username')}
               </label>
               <input
+                id="oidc-username"
                 type="text"
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
@@ -330,10 +338,14 @@ function OidcCompleteForm() {
             </div>
 
             <div>
-              <label className="text-fl-muted-2 mb-2 block font-mono text-xs tracking-widest uppercase">
+              <label
+                htmlFor="oidc-display-name"
+                className="text-fl-muted-2 mb-2 block font-mono text-xs tracking-widest uppercase"
+              >
                 {tRegister('displayName')}
               </label>
               <input
+                id="oidc-display-name"
                 type="text"
                 value={displayName}
                 onChange={(e) => setDisplayName(e.target.value)}
@@ -343,10 +355,14 @@ function OidcCompleteForm() {
             </div>
 
             <div>
-              <label className="text-fl-muted-2 mb-2 block font-mono text-xs tracking-widest uppercase">
+              <label
+                htmlFor="oidc-native-language"
+                className="text-fl-muted-2 mb-2 block font-mono text-xs tracking-widest uppercase"
+              >
                 {tRegister('nativeLanguage')}
               </label>
               <select
+                id="oidc-native-language"
                 value={nativeLanguage}
                 onChange={(e) =>
                   setNativeLanguage(e.target.value as LanguageCode)

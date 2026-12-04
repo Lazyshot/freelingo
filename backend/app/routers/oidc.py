@@ -19,7 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.app_logger import get_logger
 from app.core.config import settings
 from app.core.database import get_db
-from app.core.deps import get_redis
+from app.core.deps import get_current_user, get_redis
 from app.core.limiter import limiter
 from app.core.security import create_access_token, create_refresh_token
 from app.models.user import User
@@ -27,11 +27,16 @@ from app.models.user_oidc_identity import UserOidcIdentity
 from app.routers.auth import (
     OIDC_COOKIE_PATH,
     clear_oidc_cookie,
+    consume_invite,
     ensure_retroactive_freemium_trial,
+    peek_invite,
+    resolve_new_user_role,
+    restore_invite,
     set_refresh_cookie,
 )
 from app.schemas.auth import (
     OidcCompleteRegistrationRequest,
+    OidcLinkStartResponse,
     OidcPendingResponse,
     RegisterResponse,
 )
@@ -84,13 +89,50 @@ def _no_store_redirect(location: str) -> RedirectResponse:
     )
 
 
-def _login_error_redirect(error_code: str, plan: str | None = None) -> RedirectResponse:
+def _clean_invite(invite: object) -> str | None:
+    if not isinstance(invite, str):
+        return None
+    cleaned = invite.strip()
+    if not cleaned or len(cleaned) > _MAX_INVITE_LENGTH:
+        return None
+    return cleaned
+
+
+def _tx_cookie_matches(tx_cookie: str | None, expected_hash: object) -> bool:
+    if not tx_cookie or not isinstance(expected_hash, str):
+        return False
+    actual_hash = hash_browser_nonce(tx_cookie)
+    return secrets.compare_digest(actual_hash.encode("ascii"), expected_hash.encode("ascii"))
+
+
+def _login_error_redirect(
+    error_code: str,
+    plan: str | None = None,
+    invite: str | None = None,
+    *,
+    clear_tx: bool = True,
+) -> RedirectResponse:
     params: dict[str, str] = {"oidc_error": error_code}
     normalized_plan = _normalize_plan(plan)
     if normalized_plan:
         params["plan"] = normalized_plan
+    cleaned_invite = _clean_invite(invite)
+    if cleaned_invite:
+        params["invite"] = cleaned_invite
     response = _no_store_redirect(f"/login?{urlencode(params)}")
-    clear_oidc_cookie(response, _TX_COOKIE)
+    if clear_tx:
+        clear_oidc_cookie(response, _TX_COOKIE)
+    return response
+
+
+def _settings_link_redirect(
+    status_name: str,
+    *,
+    clear_tx: bool = True,
+) -> RedirectResponse:
+    response = _no_store_redirect(f"/settings?{urlencode({'oidc_link': status_name})}#account")
+    if clear_tx:
+        clear_oidc_cookie(response, _TX_COOKIE)
     return response
 
 
@@ -226,7 +268,7 @@ async def oidc_login(
     try:
         metadata = await oidc_service.get_discovery_metadata()
     except OidcError:
-        return _login_error_redirect("provider_error", normalized_plan)
+        return _login_error_redirect("provider_error", normalized_plan, invite=cleaned_invite)
 
     state = secrets.token_urlsafe(32)
     nonce = secrets.token_urlsafe(32)
@@ -234,6 +276,7 @@ async def oidc_login(
     browser_nonce = secrets.token_urlsafe(32)
 
     state_payload = {
+        "mode": "login",
         "nonce": nonce,
         "code_verifier": code_verifier,
         "browser_nonce_hash": hash_browser_nonce(browser_nonce),
@@ -262,6 +305,91 @@ async def oidc_login(
     return response
 
 
+@router.post("/link", response_model=OidcLinkStartResponse)
+@limiter.limit("10/minute")
+async def oidc_link_start(
+    request: Request,
+    response: Response,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+    redis: Redis = Depends(get_redis),
+) -> OidcLinkStartResponse:
+    _require_oidc_enabled()
+    response.headers["Cache-Control"] = "no-store"
+
+    refresh_token = request.cookies.get("refresh_token")
+    if not refresh_token:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Missing refresh session",
+        )
+    refresh_user_id = await redis.get(f"refresh:{refresh_token}")
+    if not refresh_user_id:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or expired refresh session",
+        )
+    if str(refresh_user_id) != str(current_user.id):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="auth_context_changed",
+        )
+
+    try:
+        metadata = await oidc_service.get_discovery_metadata()
+    except OidcError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="Could not reach identity provider",
+        ) from exc
+
+    existing_for_issuer = (
+        await db.execute(
+            select(UserOidcIdentity).where(
+                UserOidcIdentity.user_id == current_user.id,
+                UserOidcIdentity.issuer == metadata.issuer,
+            )
+        )
+    ).scalar_one_or_none()
+    if existing_for_issuer is not None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Account is already linked to this provider",
+        )
+
+    state = secrets.token_urlsafe(32)
+    nonce = secrets.token_urlsafe(32)
+    code_verifier, code_challenge = generate_pkce_pair()
+    browser_nonce = secrets.token_urlsafe(32)
+
+    state_payload = {
+        "mode": "link",
+        "user_id": current_user.id,
+        "nonce": nonce,
+        "code_verifier": code_verifier,
+        "browser_nonce_hash": hash_browser_nonce(browser_nonce),
+    }
+    await redis.setex(f"oidc_state:{state}", _STATE_TTL_SECONDS, json.dumps(state_payload))
+
+    auth_url = build_authorization_url(
+        metadata,
+        state=state,
+        nonce=nonce,
+        code_challenge=code_challenge,
+        redirect_uri=settings.resolved_oidc_redirect_uri,
+    )
+    response.set_cookie(
+        _TX_COOKIE,
+        browser_nonce,
+        path=OIDC_COOKIE_PATH,
+        httponly=True,
+        secure=settings.COOKIE_SECURE,
+        samesite="lax",
+        max_age=_STATE_TTL_SECONDS,
+    )
+    return OidcLinkStartResponse(authorization_url=auth_url)
+
+
 @router.get("/callback")
 @limiter.limit("10/minute")
 async def oidc_callback(
@@ -275,24 +403,34 @@ async def oidc_callback(
     _require_oidc_enabled()
 
     if error is not None:
-        plan: str | None = None
+        code_name = "cancelled" if error == "access_denied" else "provider_error"
+        tx_cookie = request.cookies.get(_TX_COOKIE)
         if state:
             raw_state = await redis.getdel(f"oidc_state:{state}")
             if raw_state:
                 try:
-                    plan = _normalize_plan(json.loads(raw_state).get("plan"))
+                    err_state = json.loads(raw_state)
                 except ValueError, TypeError:
-                    plan = None
-        code_name = "cancelled" if error == "access_denied" else "provider_error"
-        return _login_error_redirect(code_name, plan)
+                    err_state = None
+                if isinstance(err_state, dict) and _tx_cookie_matches(
+                    tx_cookie, err_state.get("browser_nonce_hash")
+                ):
+                    if err_state.get("mode") == "link":
+                        return _settings_link_redirect(code_name)
+                    return _login_error_redirect(
+                        code_name,
+                        _normalize_plan(err_state.get("plan")),
+                        invite=_clean_invite(err_state.get("invite_token")),
+                    )
+        return _login_error_redirect(code_name, clear_tx=False)
 
     if not code or not state:
-        return _login_error_redirect("invalid_state")
+        return _login_error_redirect("invalid_state", clear_tx=False)
 
     raw_state = await redis.getdel(f"oidc_state:{state}")
     tx_cookie = request.cookies.get(_TX_COOKIE)
     if not raw_state or not tx_cookie:
-        return _login_error_redirect("invalid_state")
+        return _login_error_redirect("invalid_state", clear_tx=False)
 
     try:
         state_data = json.loads(raw_state)
@@ -300,18 +438,14 @@ async def oidc_callback(
         expected_nonce = state_data["nonce"]
         code_verifier = state_data["code_verifier"]
     except ValueError, TypeError, KeyError:
-        return _login_error_redirect("invalid_state")
+        return _login_error_redirect("invalid_state", clear_tx=False)
 
+    if not _tx_cookie_matches(tx_cookie, expected_hash):
+        return _login_error_redirect("invalid_state", clear_tx=False)
+
+    mode = state_data.get("mode", "login")
     plan = _normalize_plan(state_data.get("plan"))
-    invite_token = state_data.get("invite_token")
-    if not isinstance(invite_token, str) or not invite_token.strip():
-        invite_token = None
-
-    actual_hash = hash_browser_nonce(tx_cookie)
-    if not isinstance(expected_hash, str) or not secrets.compare_digest(
-        actual_hash.encode("ascii"), expected_hash.encode("ascii")
-    ):
-        return _login_error_redirect("invalid_state", plan)
+    invite_token = _clean_invite(state_data.get("invite_token"))
 
     try:
         metadata = await oidc_service.get_discovery_metadata()
@@ -337,11 +471,90 @@ async def oidc_callback(
             metadata=metadata,
         )
     except OidcEmailError:
-        return _login_error_redirect("email_unverified", plan)
+        if mode == "link":
+            return _settings_link_redirect("email_unverified")
+        return _login_error_redirect("email_unverified", plan, invite=invite_token)
     except OidcError:
-        return _login_error_redirect("provider_error", plan)
+        if mode == "link":
+            return _settings_link_redirect("provider_error")
+        return _login_error_redirect("provider_error", plan, invite=invite_token)
 
     now = datetime.now(UTC).replace(tzinfo=None)
+
+    # Explicit authenticated account-linking flow initiated from Settings.
+    if mode == "link":
+        raw_user_id = state_data.get("user_id")
+        if not isinstance(raw_user_id, int) or isinstance(raw_user_id, bool):
+            return _settings_link_redirect("invalid_state")
+
+        refresh_token = request.cookies.get("refresh_token")
+        session_user_id = await redis.get(f"refresh:{refresh_token}") if refresh_token else None
+        if not session_user_id or str(session_user_id) != str(raw_user_id):
+            return _settings_link_redirect("session_mismatch")
+
+        user = await db.get(User, raw_user_id)
+        if user is None or not user.is_active:
+            return _settings_link_redirect("account_inactive")
+
+        target_user_id = user.id
+        existing_identity = (
+            await db.execute(
+                select(UserOidcIdentity).where(
+                    UserOidcIdentity.issuer == claims.issuer,
+                    UserOidcIdentity.subject == claims.subject,
+                )
+            )
+        ).scalar_one_or_none()
+        if existing_identity is not None:
+            if existing_identity.user_id == target_user_id:
+                return _settings_link_redirect("linked")
+            logger.warning(
+                "[oidc] Refusing link for user %s: subject already bound to another account",
+                target_user_id,
+            )
+            return _settings_link_redirect("conflict")
+
+        existing_for_issuer = (
+            await db.execute(
+                select(UserOidcIdentity).where(
+                    UserOidcIdentity.user_id == target_user_id,
+                    UserOidcIdentity.issuer == claims.issuer,
+                )
+            )
+        ).scalar_one_or_none()
+        if existing_for_issuer is not None:
+            logger.warning(
+                "[oidc] Refusing link for user %s: issuer already bound to another subject",
+                target_user_id,
+            )
+            return _settings_link_redirect("conflict")
+
+        db.add(
+            UserOidcIdentity(
+                user_id=target_user_id,
+                issuer=claims.issuer,
+                subject=claims.subject,
+                email_at_link=claims.email,
+                last_used_at=now,
+            )
+        )
+        try:
+            await db.commit()
+        except IntegrityError:
+            await db.rollback()
+            raced = (
+                await db.execute(
+                    select(UserOidcIdentity).where(
+                        UserOidcIdentity.issuer == claims.issuer,
+                        UserOidcIdentity.subject == claims.subject,
+                    )
+                )
+            ).scalar_one_or_none()
+            if raced is not None and raced.user_id == target_user_id:
+                return _settings_link_redirect("linked")
+            return _settings_link_redirect("conflict")
+        return _settings_link_redirect("linked")
+
     await _cleanup_stale_pending(request, redis)
 
     # Branch 1: existing permanent (issuer, subject) binding.
@@ -365,84 +578,19 @@ async def oidc_callback(
         await ensure_retroactive_freemium_trial(db, user)
         return await _issue_session_redirect(request=request, redis=redis, user=user, plan=plan)
 
-    # Branch 2: auto-link to an existing user by IdP-verified email.
-    email_matches = (
-        (await db.execute(select(User).where(func.lower(User.email) == claims.email.lower())))
+    # Branch 2: existing account with the same email -> require explicit linking in Settings.
+    existing_email_user = (
+        (await db.execute(select(User.id).where(func.lower(User.email) == claims.email.lower())))
         .scalars()
-        .all()
+        .first()
     )
-    if len(email_matches) > 1:
-        logger.warning("[oidc] Refusing auto-link: multiple accounts match email")
+    if existing_email_user is not None:
+        logger.warning(
+            "[oidc] Refusing silent email auto-link: matching account exists; link from Settings"
+        )
         response = _login_error_redirect("account_conflict", plan)
         clear_oidc_cookie(response, _PENDING_COOKIE)
         return response
-
-    if len(email_matches) == 1:
-        user = email_matches[0]
-        if not user.is_active:
-            response = _login_error_redirect("account_inactive", plan)
-            clear_oidc_cookie(response, _PENDING_COOKIE)
-            return response
-        if not user.is_verified:
-            # The local owner never proved control of this address, so linking would let
-            # whoever controls the IdP identity take over a pre-registered account.
-            logger.warning(
-                "[oidc] Refusing auto-link for user %s: local email is not verified", user.id
-            )
-            response = _login_error_redirect("account_conflict", plan)
-            clear_oidc_cookie(response, _PENDING_COOKIE)
-            return response
-
-        existing_for_issuer = (
-            await db.execute(
-                select(UserOidcIdentity).where(
-                    UserOidcIdentity.user_id == user.id,
-                    UserOidcIdentity.issuer == claims.issuer,
-                )
-            )
-        ).scalar_one_or_none()
-        if existing_for_issuer is not None:
-            logger.warning(
-                "[oidc] Refusing auto-link for user %s: issuer already linked to another subject",
-                user.id,
-            )
-            response = _login_error_redirect("account_conflict", plan)
-            clear_oidc_cookie(response, _PENDING_COOKIE)
-            return response
-
-        new_identity = UserOidcIdentity(
-            user_id=user.id,
-            issuer=claims.issuer,
-            subject=claims.subject,
-            email_at_link=claims.email,
-            last_used_at=now,
-        )
-        db.add(new_identity)
-        user.last_login = now
-        try:
-            await db.commit()
-        except IntegrityError:
-            await db.rollback()
-            # Distinguish a benign concurrent callback for the same subject from a conflict.
-            raced = (
-                await db.execute(
-                    select(UserOidcIdentity).where(
-                        UserOidcIdentity.issuer == claims.issuer,
-                        UserOidcIdentity.subject == claims.subject,
-                    )
-                )
-            ).scalar_one_or_none()
-            if raced is None or raced.user_id != user.id:
-                response = _login_error_redirect("account_conflict", plan)
-                clear_oidc_cookie(response, _PENDING_COOKIE)
-                return response
-            user = await db.get(User, user.id)
-            if user is None or not user.is_active:
-                response = _login_error_redirect("account_inactive", plan)
-                clear_oidc_cookie(response, _PENDING_COOKIE)
-                return response
-        await ensure_retroactive_freemium_trial(db, user)
-        return await _issue_session_redirect(request=request, redis=redis, user=user, plan=plan)
 
     # Branch 3: brand-new OIDC user -> early registration/domain checks, then pending signup.
     if _is_blocked_email_domain(claims.email):
@@ -595,7 +743,6 @@ async def oidc_complete_registration(
             )
 
         invite_key: str | None = None
-        invite_value: str | None = None
         invite_ttl: int = 3600
         if not settings.ALLOW_REGISTRATION:
             if not invite_token:
@@ -604,17 +751,14 @@ async def oidc_complete_registration(
                     status.HTTP_403_FORBIDDEN,
                     "Registration is closed",
                 )
-            invite_key = f"invite:{invite_token}"
-            invite_value = await redis.get(invite_key)
-            if not invite_value:
+            peeked = await peek_invite(redis, invite_token)
+            if peeked is None:
                 await redis.delete(f"oidc_pending:{pending_token}")
                 return _pending_error_response(
                     status.HTTP_403_FORBIDDEN,
                     "Invalid or expired invite",
                 )
-            remaining_ttl = await redis.ttl(invite_key)
-            if isinstance(remaining_ttl, int) and remaining_ttl > 0:
-                invite_ttl = remaining_ttl
+            invite_key, invite_ttl = peeked
 
         existing_identity = (
             await db.execute(
@@ -655,8 +799,7 @@ async def oidc_complete_registration(
             )
 
         now = datetime.now(UTC).replace(tzinfo=None)
-        user_count = await db.scalar(select(func.count(User.id)))
-        role = "admin" if (user_count == 0 and settings.FIRST_USER_IS_ADMIN) else "user"
+        role = await resolve_new_user_role(db)
 
         freemium_trial_ends_at = None
         freemium_trial_used = False
@@ -698,7 +841,7 @@ async def oidc_complete_registration(
 
         consumed_invite: str | None = None
         if invite_key is not None:
-            consumed_invite = await redis.getdel(invite_key)
+            consumed_invite = await consume_invite(redis, invite_key)
             if not consumed_invite:
                 await db.rollback()
                 await redis.delete(f"oidc_pending:{pending_token}")
@@ -709,16 +852,16 @@ async def oidc_complete_registration(
 
         try:
             await db.commit()
-            await db.refresh(user)
         except Exception as exc:
             await db.rollback()
             if invite_key is not None and consumed_invite is not None:
-                await redis.setex(invite_key, invite_ttl, consumed_invite)
+                await restore_invite(redis, invite_key, consumed_invite, invite_ttl)
             if isinstance(exc, IntegrityError):
                 return await _registration_conflict_response(
                     db, redis, username=data.username, pending_token=pending_token
                 )
             raise
+        await db.refresh(user)
 
         await redis.delete(f"oidc_pending:{pending_token}")
         clear_oidc_cookie(response, _PENDING_COOKIE)

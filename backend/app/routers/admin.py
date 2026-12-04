@@ -5,6 +5,7 @@ from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from redis.asyncio import Redis
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
@@ -21,6 +22,7 @@ from app.models.review import Review
 from app.models.study_plan import StudyPlan
 from app.models.user import User
 from app.models.user_language import UserLanguage
+from app.routers.auth import build_verify_email_payload
 from app.schemas.admin import (
     AdminOverviewStatsResponse,
     AdminUserCreate,
@@ -150,16 +152,17 @@ async def create_user(
     if existing.scalar_one_or_none():
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Username already taken")
 
-    if data.email:
+    normalized_email = data.email.strip().lower() if data.email else None
+    if normalized_email:
         email_check = await db.execute(
-            select(User).where(func.lower(User.email) == data.email.strip().lower())
+            select(User).where(func.lower(User.email) == normalized_email)
         )
         if email_check.scalars().first():
             raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Email already taken")
 
     user = User(
         username=data.username,
-        email=data.email,
+        email=normalized_email,
         display_name=data.display_name,
         hashed_password=hash_password(data.password),
         native_language=data.native_language,
@@ -169,7 +172,18 @@ async def create_user(
         is_verified=not settings.EMAIL_ENABLED,
     )
     db.add(user)
-    await db.commit()
+    try:
+        await db.commit()
+    except IntegrityError as exc:
+        await db.rollback()
+        username_taken = await db.scalar(select(User.id).where(User.username == data.username))
+        if username_taken is not None:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT, detail="Username already taken"
+            ) from exc
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT, detail="Email already taken"
+        ) from exc
     await db.refresh(user)
 
     from app.models.user_language import UserLanguage
@@ -185,7 +199,7 @@ async def create_user(
 
     if user.email and settings.EMAIL_ENABLED:
         verify_token = str(uuid.uuid4())
-        await redis.setex(f"verify_email:{verify_token}", 86400, str(user.id))
+        await redis.setex(f"verify_email:{verify_token}", 86400, build_verify_email_payload(user))
         await email_service.send_verification_email(
             user.email, user.display_name, verify_token, locale=user.native_language
         )

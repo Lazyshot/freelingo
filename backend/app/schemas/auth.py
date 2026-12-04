@@ -299,6 +299,10 @@ class ResetPasswordRequest(BaseModel):
         return validate_password_strength(v)
 
 
+class OidcLinkStartResponse(BaseModel):
+    authorization_url: str
+
+
 class OidcPendingResponse(BaseModel):
     email: str
     suggested_username: str

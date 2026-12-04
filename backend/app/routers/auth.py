@@ -18,7 +18,7 @@ from fastapi import (
 )
 from fastapi.responses import FileResponse
 from redis.asyncio import Redis
-from sqlalchemy import exists, func, select
+from sqlalchemy import exists, func, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -54,6 +54,8 @@ logger = get_logger(__name__)
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
 OIDC_COOKIE_PATH = "/api/auth/oidc"
+_DEFAULT_INVITE_RESTORE_TTL = 3600
+_FIRST_USER_ADMIN_LOCK_ID = 0x464C_0001  # "FL" + 1
 
 
 def set_refresh_cookie(response: Response, refresh_token: str, ttl: int) -> None:
@@ -127,9 +129,62 @@ def _check_email_domain_allowed(email: str) -> None:
             )
 
 
+async def peek_invite(redis: Redis, invite_token: str) -> tuple[str, int] | None:
+    """Return ``(invite_key, remaining_ttl)`` if the invite exists, without consuming it."""
+    invite_key = f"invite:{invite_token}"
+    if not await redis.get(invite_key):
+        return None
+    remaining_ttl = await redis.ttl(invite_key)
+    ttl = (
+        remaining_ttl
+        if isinstance(remaining_ttl, int) and remaining_ttl > 0
+        else _DEFAULT_INVITE_RESTORE_TTL
+    )
+    return invite_key, ttl
+
+
+async def consume_invite(redis: Redis, invite_key: str) -> str | None:
+    """Atomically consume a single-use invite key via Redis GETDEL."""
+    return await redis.getdel(invite_key)
+
+
+async def restore_invite(redis: Redis, invite_key: str, value: str, ttl: int) -> None:
+    """Restore a previously consumed invite key after an uncommitted registration failure."""
+    await redis.setex(invite_key, max(ttl, 1), value)
+
+
+async def resolve_new_user_role(db: AsyncSession) -> str:
+    """Assign admin to the first user only, serialized across concurrent PostgreSQL signups."""
+    if not settings.FIRST_USER_IS_ADMIN:
+        return "user"
+    user_count = await db.scalar(select(func.count(User.id)))
+    if user_count != 0:
+        return "user"
+    bind = db.get_bind()
+    if bind is not None and bind.dialect.name == "postgresql":
+        await db.execute(
+            text("SELECT pg_advisory_xact_lock(:lock_id)"),
+            {"lock_id": _FIRST_USER_ADMIN_LOCK_ID},
+        )
+        user_count = await db.scalar(select(func.count(User.id)))
+    return "admin" if user_count == 0 else "user"
+
+
+def build_verify_email_payload(user: User) -> str:
+    """Bind an email-verification token to both user ID and normalized email address."""
+    return json.dumps(
+        {
+            "user_id": user.id,
+            "email": (user.email or "").strip().lower(),
+        }
+    )
+
+
 async def _send_verification_email(redis: Redis, user: User) -> None:
     verify_token = str(uuid.uuid4())
-    await redis.setex(f"verify_email:{verify_token}", 86400, str(user.id))  # 24h
+    await redis.setex(
+        f"verify_email:{verify_token}", 86400, build_verify_email_payload(user)
+    )  # 24h
     await email_service.send_verification_email(
         user.email, user.display_name, verify_token, locale=user.native_language
     )
@@ -156,40 +211,44 @@ async def register(
     redis: Redis = Depends(get_redis),
 ):
     _require_local_auth()
+    invite_key: str | None = None
+    invite_ttl = _DEFAULT_INVITE_RESTORE_TTL
     if not settings.ALLOW_REGISTRATION:
-        if data.invite_token:
-            valid = await redis.get(f"invite:{data.invite_token}")
-            if not valid:
-                raise HTTPException(
-                    status_code=status.HTTP_403_FORBIDDEN,
-                    detail="Invalid or expired invite",
-                )
-            await redis.delete(f"invite:{data.invite_token}")
-        else:
+        if not data.invite_token:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN, detail="Registration is closed"
             )
-    else:
-        pass
+        peeked = await peek_invite(redis, data.invite_token)
+        if peeked is None:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Invalid or expired invite",
+            )
+        invite_key, invite_ttl = peeked
 
-    _check_email_domain_allowed(data.email)
+    normalized_email = data.email.strip().lower()
+    _check_email_domain_allowed(normalized_email)
 
     existing = await db.execute(select(User).where(User.username == data.username))
     if existing.scalar_one_or_none():
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Username already taken")
 
-    email_check = await db.execute(
-        select(User).where(func.lower(User.email) == data.email.strip().lower())
-    )
+    email_check = await db.execute(select(User).where(func.lower(User.email) == normalized_email))
     if email_check.scalars().first():
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Email already taken")
 
-    user_count = await db.scalar(select(func.count(User.id)))
-    role = "admin" if (user_count == 0 and settings.FIRST_USER_IS_ADMIN) else "user"
+    role = await resolve_new_user_role(db)
+
+    now = datetime.now(UTC).replace(tzinfo=None)
+    freemium_trial_ends_at = None
+    freemium_trial_used = False
+    if settings.STRIPE_ENABLED and settings.FREEMIUM_TRIAL_ENABLED:
+        freemium_trial_ends_at = now + timedelta(days=settings.FREEMIUM_TRIAL_DAYS)
+        freemium_trial_used = True
 
     user = User(
         username=data.username,
-        email=data.email,
+        email=normalized_email,
         display_name=data.display_name or data.username,
         hashed_password=hash_password(data.password),
         native_language=data.native_language,
@@ -197,18 +256,50 @@ async def register(
         role=role,
         is_active=True,
         is_verified=not settings.EMAIL_ENABLED,
+        freemium_trial_ends_at=freemium_trial_ends_at,
+        freemium_trial_used=freemium_trial_used,
     )
     db.add(user)
-    await db.commit()
-    await db.refresh(user)
+    try:
+        await db.flush()
+    except IntegrityError as exc:
+        await db.rollback()
+        username_taken = await db.scalar(select(User.id).where(User.username == data.username))
+        if username_taken is not None:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT, detail="Username already taken"
+            ) from exc
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT, detail="Email already taken"
+        ) from exc
 
-    # Start freemium trial for new users when STRIPE_ENABLED and FREEMIUM_TRIAL_ENABLED
-    if settings.STRIPE_ENABLED and settings.FREEMIUM_TRIAL_ENABLED:
-        user.freemium_trial_ends_at = datetime.now(UTC).replace(tzinfo=None) + timedelta(
-            days=settings.FREEMIUM_TRIAL_DAYS
-        )
-        user.freemium_trial_used = True
+    consumed_invite: str | None = None
+    if invite_key is not None:
+        consumed_invite = await consume_invite(redis, invite_key)
+        if not consumed_invite:
+            await db.rollback()
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Invalid or expired invite",
+            )
+
+    try:
         await db.commit()
+    except Exception as exc:
+        await db.rollback()
+        if invite_key is not None and consumed_invite is not None:
+            await restore_invite(redis, invite_key, consumed_invite, invite_ttl)
+        if isinstance(exc, IntegrityError):
+            username_taken = await db.scalar(select(User.id).where(User.username == data.username))
+            if username_taken is not None:
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT, detail="Username already taken"
+                ) from exc
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT, detail="Email already taken"
+            ) from exc
+        raise
+    await db.refresh(user)
 
     # UserLanguage is created during onboarding when the user picks a language.
 
@@ -355,6 +446,7 @@ async def logout(
     if token:
         await redis.delete(f"refresh:{token}")
     clear_refresh_cookie(response)
+    clear_oidc_cookie(response, "oidc_tx")
     clear_oidc_cookie(response, "oidc_pending")
     return {"detail": "Logged out"}
 
@@ -381,14 +473,28 @@ async def update_me(
 ):
     email_added = False
     if data.email is not None:
-        new_email = data.email.strip()
+        # Lock and reload the user row so concurrent PATCHes on an email-less account
+        # cannot both observe email is None and overwrite each other.
+        locked_user = await db.scalar(
+            select(User)
+            .where(User.id == current_user.id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+        if locked_user is None or not locked_user.is_active:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="User not found or inactive",
+            )
+        current_user = locked_user
+        new_email = data.email.strip().lower()
         if current_user.email is None:
             # Accounts without an email (e.g. admin-created) may add one exactly once.
             # With email enabled it stays unverified until confirmed through the verification
             # flow; without email there is no verification gate, matching registration.
             _check_email_domain_allowed(new_email)
             email_taken = await db.scalar(
-                select(exists().where(func.lower(User.email) == new_email.lower()))
+                select(exists().where(func.lower(User.email) == new_email))
             )
             if email_taken:
                 raise HTTPException(
@@ -397,7 +503,7 @@ async def update_me(
             current_user.email = new_email
             current_user.is_verified = not settings.EMAIL_ENABLED
             email_added = True
-        elif new_email.lower() != current_user.email.strip().lower():
+        elif new_email != current_user.email.strip().lower():
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="Email address cannot be changed",
@@ -620,6 +726,7 @@ async def delete_me(
     if token:
         await redis.delete(f"refresh:{token}")
     clear_refresh_cookie(response)
+    clear_oidc_cookie(response, "oidc_tx")
     clear_oidc_cookie(response, "oidc_pending")
     # Clean up avatar file from disk before deleting the user record
     old_path = _avatar_path_from_reference(current_user.avatar)
@@ -677,15 +784,42 @@ async def verify_email(
     db: AsyncSession = Depends(get_db),
     redis: Redis = Depends(get_redis),
 ):
-    user_id_str = await redis.get(f"verify_email:{token}")
-    if not user_id_str:
+    raw_value = await redis.get(f"verify_email:{token}")
+    if not raw_value:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Invalid or expired verification token",
         )
-    user = await db.get(User, int(user_id_str))
+    expected_email: str | None = None
+    try:
+        parsed = json.loads(raw_value)
+    except ValueError, TypeError:
+        parsed = None
+    if isinstance(parsed, dict) and isinstance(parsed.get("user_id"), int):
+        user_id = parsed["user_id"]
+        raw_expected = parsed.get("email")
+        expected_email = raw_expected.strip().lower() if isinstance(raw_expected, str) else ""
+    else:
+        try:
+            user_id = int(raw_value)
+        except ValueError, TypeError:
+            await redis.delete(f"verify_email:{token}")
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Invalid or expired verification token",
+            ) from None
+
+    user = await db.get(User, user_id)
     if not user:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
+    if expected_email is not None and (
+        not user.email or user.email.strip().lower() != expected_email
+    ):
+        await redis.delete(f"verify_email:{token}")
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid or expired verification token",
+        )
     user.is_verified = True
     await db.commit()
     await redis.delete(f"verify_email:{token}")

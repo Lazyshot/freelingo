@@ -43,8 +43,12 @@ Registration, Login, and registration-origin legal navigation also preserve an e
 When true, the existing public signup journey and pricing plan selection remain available.
 Authenticated dashboard and checkout actions do not depend on this flag.
 
-Email-domain blocking runs before user creation. When enabled,
-`FIRST_USER_IS_ADMIN` assigns the first registered account the administrator role.
+Email-domain blocking runs before user creation, and newly persisted emails are normalized to
+lowercase across local registration, OIDC completion, email addition, and admin creation. When
+enabled, `FIRST_USER_IS_ADMIN` assigns the first registered account the administrator role,
+serialized with a PostgreSQL transaction-scoped advisory lock shared across local and OIDC
+registration. Single-use invitations are consumed atomically via Redis `GETDEL` right before
+database commit across both local and OIDC registration, restoring the invite only if commit fails.
 
 Registration accepts account data and optional target language, creates the user, returns an access
 token, creates a refresh token in Redis, and sets the refresh token cookie. The frontend registration
@@ -61,33 +65,36 @@ rejected by the backend with HTTP 403, and the frontend hides password forms whi
 button on Login (without automatic IdP redirect).
 
 OIDC uses Authorization Code flow with PKCE (`S256`) and a required `client_secret` via standard
-discovery (`/.well-known/openid-configuration`). The backend runs the entire flow, binds requests with
-a Redis single-use `oidc_state:{state}` record and an `httpOnly` `oidc_tx` cookie (`path="/api/auth/oidc"`),
-verifies the ID token asymmetrically, and requires both a non-empty email and strict `email_verified=true`.
-Identities bind permanently to `(issuer, subject)` in `user_oidc_identities`; FreeLingo never
-overwrites profile fields on subsequent OIDC logins and does not synchronize roles from OIDC claims.
-When an unknown `(issuer, subject)` presents a verified email matching an existing single active
-account whose `is_verified` is already true, the callback auto-links that account, activates any
-eligible retroactive freemium trial, and mints a standard FreeLingo refresh-token session. A match
-on an unverified account, or on more than one account, redirects to `/login` with
-`oidc_error=account_conflict` without linking. When `EMAIL_ENABLED=false`, local accounts are
-created verified, so this gate relies on the IdP-verified email match alone. Brand-new OIDC users are checked
-against `BLOCKED_EMAIL_DOMAINS` and `ALLOW_REGISTRATION` (accepting a preserved `invite` token when
-closed) and redirected with an `httpOnly` `oidc_pending` cookie to `/register/oidc` to confirm
-`username`, `display_name`, `native_language`, and Terms/Privacy acceptance before account creation
-and atomic invite consumption. `POST /api/auth/oidc/complete` emits `LearningEvent.REGISTRATION_COMPLETED`
-for parity with local registration. Logout stays local-only and clears both `refresh_token` and
+discovery (`/.well-known/openid-configuration`). Issuer and discovered provider endpoints require
+HTTPS unless `OIDC_ALLOW_INSECURE_HTTP=true` is explicitly set for local development. The backend
+runs the entire flow, binds requests with a Redis single-use `oidc_state:{state}` record and an
+`httpOnly` `oidc_tx` cookie (`path="/api/auth/oidc"`), verifies the ID token asymmetrically, and
+requires both a non-empty email and strict `email_verified=true`. Identities bind permanently to
+`(issuer, subject)` in `user_oidc_identities`; FreeLingo never overwrites profile fields on
+subsequent OIDC logins and does not synchronize roles from OIDC claims. Existing accounts are never
+silently linked by email: when an unknown `(issuer, subject)` presents an email matching any
+existing account, the callback redirects to `/login` with `oidc_error=account_conflict` without
+linking or minting a session. Existing users link SSO explicitly while signed in via Settings
+(`POST /api/auth/oidc/link`), which binds the flow to the authenticated user, their active
+`refresh_token` session, and `oidc_tx`, and redirects back to `/settings?oidc_link=...#account` on
+completion. Brand-new OIDC users are checked against `BLOCKED_EMAIL_DOMAINS` and
+`ALLOW_REGISTRATION` (accepting a preserved `invite` token when closed, and preserving that invite
+on recoverable error redirects after browser-state validation) and redirected with an `httpOnly`
+`oidc_pending` cookie to `/register/oidc` to confirm `username`, `display_name`, `native_language`,
+and Terms/Privacy acceptance before account creation and atomic invite consumption.
+`POST /api/auth/oidc/complete` emits `LearningEvent.REGISTRATION_COMPLETED` for parity with local
+registration. Logout and account deletion stay local-only and clear `refresh_token`, `oidc_tx`, and
 `oidc_pending`.
 
-Account email addresses are read-only once set: `PATCH /api/auth/me` rejects attempts to change an
-existing email with HTTP 403, and Settings renders the email field read-only. Accounts without an
-email (for example, admin-created ones) may set one once through `PATCH /api/auth/me`, and Settings
-renders the field editable only in that case. The added email is stored unverified and a
-verification email is sent when `EMAIL_ENABLED=true`; when `EMAIL_ENABLED=false` it is stored
-verified, matching registration. Password changes via
-`PATCH /api/auth/me` are rejected with HTTP 403 when `LOCAL_AUTH_ENABLED=false` or the account has no
-local password, and Settings hides password inputs accordingly while showing a read-only SSO indicator
-for OIDC-linked accounts.
+Account email addresses are read-only once set: `PATCH /api/auth/me` locks and reloads the user row
+before evaluating email updates, rejects attempts to change an existing email with HTTP 403, and
+Settings renders the email field read-only. Accounts without an email (for example, admin-created
+ones) may set one once through `PATCH /api/auth/me`, and Settings renders the field editable only
+in that case. The added email is stored lowercase and unverified with an email-bound verification
+token sent when `EMAIL_ENABLED=true`; when `EMAIL_ENABLED=false` it is stored verified, matching
+registration. Password changes via `PATCH /api/auth/me` are rejected with HTTP 403 when
+`LOCAL_AUTH_ENABLED=false` or the account has no local password, and Settings hides password inputs
+accordingly while showing the SSO status or linking action for OIDC-enabled deployments.
 
 The password-reset form displays these requirements in the interface language and checks the 10-25
 character length before submitting, counting Unicode code points consistently with the backend.
