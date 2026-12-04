@@ -571,7 +571,10 @@
       "hidePassword": "Skjul adgangskode",
       "accountCreated": "Kontoen er oprettet. Du kan nu logge ind",
       "invalidEmail": "Indtast en gyldig e-mailadresse",
-      "forgotPassword": "Har du glemt din adgangskode?"
+      "forgotPassword": "Har du glemt din adgangskode?",
+      "continueWith": "Fortsæt med {provider}",
+      "oidcFailed": "Single sign-on mislykkedes. Prøv igen, eller kontakt administratoren.",
+      "oidcRegistrationClosed": "Registrering er lukket. Bed administratoren om adgang."
     },
     "register": {
       "title": "Opret konto",

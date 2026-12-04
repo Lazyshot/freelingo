@@ -9,6 +9,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import Response
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
+from starlette.middleware.sessions import SessionMiddleware
 
 from alembic import command
 from app.core.analytics import AnalyticsMiddleware
@@ -45,6 +46,7 @@ from app.routers import (
     lessons,
     listening,
     memories,
+    oidc,
     phrasebook,
     progress,
     reading,
@@ -80,6 +82,7 @@ async def lifespan(app: FastAPI):  # noqa: ANN201
             "Set a random value of at least 32 characters in your .env file."
         )
 
+    settings.validate_auth()
     settings.validate_revenuecat()
     llm_adapter.initialize()
     await asyncio.to_thread(_run_migrations)
@@ -138,6 +141,19 @@ app.add_middleware(
 )
 
 
+if settings.OIDC_ENABLED:
+    # Holds Authlib's short-lived state, nonce, and PKCE verifier between login and callback.
+    app.add_middleware(
+        SessionMiddleware,
+        secret_key=settings.SECRET_KEY,
+        session_cookie="oidc_session",
+        max_age=600,
+        path="/api/auth/oidc",
+        same_site="lax",
+        https_only=settings.COOKIE_SECURE,
+    )
+
+
 @app.middleware("http")
 async def security_headers_middleware(request: Request, call_next) -> Response:
     response = await call_next(request)
@@ -155,6 +171,7 @@ app.add_middleware(AnalyticsMiddleware)
 
 
 app.include_router(auth.router)
+app.include_router(oidc.router)
 app.include_router(analytics.router)
 app.include_router(admin.router)
 app.include_router(admin_analytics.router)

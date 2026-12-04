@@ -52,6 +52,14 @@ logger = get_logger(__name__)
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
 
+def _require_local_auth() -> None:
+    if not settings.LOCAL_AUTH_ENABLED:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Local password authentication is disabled",
+        )
+
+
 @router.post("/register", response_model=RegisterResponse)
 @limiter.limit("5/minute")
 async def register(
@@ -61,6 +69,7 @@ async def register(
     db: AsyncSession = Depends(get_db),
     redis: Redis = Depends(get_redis),
 ):
+    _require_local_auth()
     if not settings.ALLOW_REGISTRATION:
         if data.invite_token:
             valid = await redis.get(f"invite:{data.invite_token}")
@@ -167,11 +176,12 @@ async def login(
     db: AsyncSession = Depends(get_db),
     redis: Redis = Depends(get_redis),
 ):
+    _require_local_auth()
     result = await db.execute(select(User).where(User.email == data.email))
     user = result.scalar_one_or_none()
 
     # Always run bcrypt to prevent timing-based user enumeration
-    if user:
+    if user and user.hashed_password:
         password_ok = verify_password(data.password, user.hashed_password)
     else:
         dummy_verify()
@@ -645,6 +655,7 @@ async def forgot_password(
     db: AsyncSession = Depends(get_db),
     redis: Redis = Depends(get_redis),
 ):
+    _require_local_auth()
     # Always return 200 to avoid user enumeration
     result = await db.execute(select(User).where(User.email == data.email))
     user = result.scalar_one_or_none()
@@ -665,6 +676,7 @@ async def reset_password(
     db: AsyncSession = Depends(get_db),
     redis: Redis = Depends(get_redis),
 ):
+    _require_local_auth()
     user_id_str = await redis.get(f"reset_password:{data.token}")
     if not user_id_str:
         raise HTTPException(
