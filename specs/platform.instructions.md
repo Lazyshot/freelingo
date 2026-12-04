@@ -55,6 +55,41 @@ Login uses email and password. Missing-user verification performs a dummy bcrypt
 credential-enumeration timing differences. Password validation requires 10-25 characters with an
 uppercase letter, number, and symbol.
 
+Password authentication is controlled by `LOCAL_AUTH_ENABLED` (default `true`). When false, the
+backend returns 403 for register, login, forgot-password, and reset-password; Login hides the
+password form, signup, and recovery links; `/register` shows the closed-registration message; and
+Settings hides the password fields. Accounts created through OIDC have no password hash, so password
+login treats them like a missing user.
+
+### OpenID Connect
+
+`OIDC_ENABLED` adds sign-in through one operator-configured OpenID Connect provider, discovered from
+`OIDC_ISSUER_URL`. Startup fails unless at least one of local or OIDC authentication is enabled, and
+OIDC requires the issuer URL, client ID, and client secret. Login shows a
+"Continue with `OIDC_PROVIDER_NAME`" link to `/api/auth/oidc/login`.
+
+Authlib runs the Authorization Code flow with PKCE (`S256`) and validates the ID token's signature,
+issuer, audience, nonce, and expiry. Its state, nonce, and PKCE verifier live in a signed
+`oidc_session` cookie scoped to `/api/auth/oidc` for 10 minutes. The redirect URI is
+`{APP_BASE_URL}/api/auth/oidc/callback`. When the ID token omits `email`, the userinfo endpoint fills
+it in without overriding ID-token claims.
+
+The callback resolves the account in this order:
+
+- An account whose `oidc_subject` equals the `sub` claim signs in.
+- Otherwise the provider must report `email_verified` true. A FreeLingo account with the same
+  case-insensitive email is linked only if it is verified and not already linked to another subject.
+- Otherwise a new account is created when `ALLOW_REGISTRATION` is true and the email domain is not
+  blocked. Username comes from `preferred_username` or the email local part, with a random suffix
+  on collision. Display name comes from `name`. Native language comes from the `NEXT_LOCALE` cookie,
+  falling back to `en`. The email counts as verified, and the first-user admin rule and freemium
+  trial apply as in registration. Invitations do not apply.
+
+Success updates `last_login`, issues the regular refresh token and cookie, and redirects to
+`/dashboard`, where the shell restores the access token and sends accounts without learning goals to
+onboarding. Every failure redirects to `/login?oidc_error=registration_closed` or
+`/login?oidc_error=failed` without issuing a session, and Login shows a localized message.
+
 The password-reset form displays these requirements in the interface language and checks the 10-25
 character length before submitting, counting Unicode code points consistently with the backend.
 Backend validation enforces password strength; validation errors use localized interface messages.

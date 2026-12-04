@@ -157,6 +157,10 @@ Choose **[Docker Compose](#option-a--git-clone--docker-compose)** for a command-
 
 - Review `ALLOW_REGISTRATION` and `FIRST_USER_IS_ADMIN`. If the first registered user should become
   the administrator, keep the installation private until you have registered that account.
+- To sign in through an OpenID Connect provider, set `OIDC_ENABLED=true`, `OIDC_ISSUER_URL`,
+  `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`, and optionally `OIDC_PROVIDER_NAME`, and register
+  `${APP_BASE_URL}/api/auth/oidc/callback` as the redirect URI. Set `LOCAL_AUTH_ENABLED=false` to
+  disable email and password sign-in.
 - Choose your [speech providers](#configuring-tts--stt). If you use cloud TTS, remove `kokoro` from
   your deployment Compose file; if you use cloud STT, remove `whisper`. Provider variables alone
   do not disable either service or its GPU reservation.

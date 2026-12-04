@@ -571,7 +571,10 @@
       "hidePassword": "Masquer le mot de passe",
       "accountCreated": "Compte créé. Vous pouvez maintenant vous connecter",
       "invalidEmail": "Veuillez entrer une adresse e-mail valide",
-      "forgotPassword": "Mot de passe oublié ?"
+      "forgotPassword": "Mot de passe oublié ?",
+      "continueWith": "Continuer avec {provider}",
+      "oidcFailed": "L'authentification unique a échoué. Réessayez ou contactez l'administrateur.",
+      "oidcRegistrationClosed": "Les inscriptions sont fermées. Demandez un accès à l'administrateur."
     },
     "register": {
       "title": "Créer un compte",

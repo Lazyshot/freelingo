@@ -24,6 +24,10 @@ function LoginForm() {
   const selectedPlan = getSelectedPlan(searchParams.get('plan'))
   const invite = searchParams.get('invite')
   const allowRegistration = useConfigStore((s) => s.allowRegistration)
+  const localAuthEnabled = useConfigStore((s) => s.localAuthEnabled)
+  const oidcEnabled = useConfigStore((s) => s.oidcEnabled)
+  const oidcProviderName = useConfigStore((s) => s.oidcProviderName)
+  const oidcError = searchParams.get('oidc_error')
   const loadConfig = useConfigStore((s) => s.load)
 
   useEffect(() => {
@@ -35,7 +39,13 @@ function LoginForm() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
-  const [error, setError] = useState('')
+  const [error, setError] = useState(() =>
+    oidcError === 'registration_closed'
+      ? t('oidcRegistrationClosed')
+      : oidcError
+        ? t('oidcFailed')
+        : ''
+  )
   const activeRequest = useRef<AbortController | null>(null)
   useEffect(() => () => activeRequest.current?.abort(), [])
   const [loading, setLoading] = useState(false)
@@ -172,7 +182,21 @@ function LoginForm() {
             </div>
           )}
 
-          <form onSubmit={handleSubmit} noValidate className="space-y-4">
+          {oidcEnabled && (
+            <a
+              href="/api/auth/oidc/login"
+              className="border-fl-border text-fl-fg hover:border-fl-border-2 mb-4 block w-full border py-3 text-center font-mono text-sm font-bold tracking-widest uppercase transition-colors"
+            >
+              {t('continueWith', { provider: oidcProviderName })}
+            </a>
+          )}
+
+          <form
+            onSubmit={handleSubmit}
+            noValidate
+            hidden={!localAuthEnabled}
+            className="space-y-4"
+          >
             <div>
               <label className="text-fl-muted-2 mb-2 block font-mono text-xs tracking-widest uppercase">
                 {t('email')}
@@ -262,7 +286,7 @@ function LoginForm() {
             </button>
           </form>
 
-          {(allowRegistration || invite) && (
+          {localAuthEnabled && (allowRegistration || invite) && (
             <p className="text-fl-label text-fl-muted-2 mt-6 text-center font-mono tracking-wide">
               {t('noAccount')}{' '}
               <Link
@@ -273,14 +297,16 @@ function LoginForm() {
               </Link>
             </p>
           )}
-          <p className="text-fl-label text-fl-muted-4 mt-3 text-center font-mono tracking-wide">
-            <Link
-              href="/forgot-password"
-              className="hover:text-fl-muted-2 transition-colors"
-            >
-              {t('forgotPassword')}
-            </Link>
-          </p>
+          {localAuthEnabled && (
+            <p className="text-fl-label text-fl-muted-4 mt-3 text-center font-mono tracking-wide">
+              <Link
+                href="/forgot-password"
+                className="hover:text-fl-muted-2 transition-colors"
+              >
+                {t('forgotPassword')}
+              </Link>
+            </p>
+          )}
         </div>
       </div>
     </div>

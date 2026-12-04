@@ -571,7 +571,10 @@
       "hidePassword": "Nascondi password",
       "accountCreated": "Account creato. Puoi ora accedere",
       "invalidEmail": "Inserisci un indirizzo e-mail valido",
-      "forgotPassword": "Hai dimenticato la password?"
+      "forgotPassword": "Hai dimenticato la password?",
+      "continueWith": "Continua con {provider}",
+      "oidcFailed": "L'accesso singolo non è riuscito. Riprova o contatta l'amministratore.",
+      "oidcRegistrationClosed": "Le registrazioni sono chiuse. Chiedi l'accesso all'amministratore."
     },
     "register": {
       "title": "Crea account",

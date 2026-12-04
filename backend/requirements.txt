@@ -8,6 +8,8 @@ alembic==1.20.1
 pydantic-settings==2.16.3
 pydantic[email]==2.14.4
 PyJWT==2.15.1
+Authlib==1.9.11
+itsdangerous==2.2.0
 bcrypt==5.0.0
 redis==8.1.0
 openai==3.60.0

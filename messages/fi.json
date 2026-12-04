@@ -571,7 +571,10 @@
       "hidePassword": "Piilota salasana",
       "accountCreated": "Tili luotu. Voit nyt kirjautua sisään",
       "invalidEmail": "Anna kelvollinen sähköpostiosoite",
-      "forgotPassword": "Unohditko salasanasi?"
+      "forgotPassword": "Unohditko salasanasi?",
+      "continueWith": "Jatka palvelulla {provider}",
+      "oidcFailed": "Kertakirjautuminen epäonnistui. Yritä uudelleen tai ota yhteyttä ylläpitäjään.",
+      "oidcRegistrationClosed": "Rekisteröityminen on suljettu. Pyydä käyttöoikeutta ylläpitäjältä."
     },
     "register": {
       "title": "Luo tili",

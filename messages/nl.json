@@ -571,7 +571,10 @@
       "hidePassword": "Wachtwoord verbergen",
       "accountCreated": "Account aangemaakt. Je kunt nu inloggen",
       "invalidEmail": "Voer een geldig e-mailadres in",
-      "forgotPassword": "Wachtwoord vergeten?"
+      "forgotPassword": "Wachtwoord vergeten?",
+      "continueWith": "Doorgaan met {provider}",
+      "oidcFailed": "Single sign-on is mislukt. Probeer het opnieuw of neem contact op met de beheerder.",
+      "oidcRegistrationClosed": "Registratie is gesloten. Vraag de beheerder om toegang."
     },
     "register": {
       "title": "Account aanmaken",

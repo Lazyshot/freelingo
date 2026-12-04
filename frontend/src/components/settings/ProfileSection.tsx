@@ -6,6 +6,7 @@ import { apiFetch } from '@/lib/api'
 import { clearAvatarCache } from '@/lib/avatar-cache'
 import { mapUser } from '@/lib/mappers'
 import { useAuthStore } from '@/store/auth'
+import { useConfigStore } from '@/store/config'
 import { SUPPORTED_LOCALES } from '@/lib/locales'
 import { AuthAvatarImage } from '@/components/AuthAvatarImage'
 
@@ -60,6 +61,7 @@ function resizeImage(file: File, maxPx: number): Promise<Blob> {
 
 export function ProfileSection({ title }: { title?: string } = {}) {
   const t = useTranslations('settings')
+  const localAuthEnabled = useConfigStore((s) => s.localAuthEnabled)
   const tLang = useTranslations('languages')
   const currentLocale = useLocale()
   const user = useAuthStore((s) => s.user)
@@ -356,38 +358,42 @@ export function ProfileSection({ title }: { title?: string } = {}) {
         </p>
       </div>
 
-      <div>
-        <label className="text-fl-muted-2 mb-2 block font-mono text-xs tracking-widest uppercase">
-          {t('newPassword')}
-        </label>
-        <input
-          type="password"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          placeholder={t('newPasswordPlaceholder')}
-          autoCorrect="off"
-          autoCapitalize="none"
-          spellCheck={false}
-          className="bg-fl-bg border-fl-border text-fl-fg placeholder:text-fl-muted-4 focus:border-fl-border-2 w-full border px-4 py-3 font-mono text-sm transition-colors focus:outline-none"
-        />
-      </div>
+      {localAuthEnabled && (
+        <>
+          <div>
+            <label className="text-fl-muted-2 mb-2 block font-mono text-xs tracking-widest uppercase">
+              {t('newPassword')}
+            </label>
+            <input
+              type="password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder={t('newPasswordPlaceholder')}
+              autoCorrect="off"
+              autoCapitalize="none"
+              spellCheck={false}
+              className="bg-fl-bg border-fl-border text-fl-fg placeholder:text-fl-muted-4 focus:border-fl-border-2 w-full border px-4 py-3 font-mono text-sm transition-colors focus:outline-none"
+            />
+          </div>
 
-      <div>
-        <label className="text-fl-muted-2 mb-2 block font-mono text-xs tracking-widest uppercase">
-          {t('confirmPassword')}
-        </label>
-        <input
-          type="password"
-          value={confirmPassword}
-          onChange={(e) => setConfirmPassword(e.target.value)}
-          placeholder={t('confirmPasswordPlaceholder')}
-          disabled={!password}
-          autoCorrect="off"
-          autoCapitalize="none"
-          spellCheck={false}
-          className="bg-fl-bg border-fl-border text-fl-fg placeholder:text-fl-muted-4 focus:border-fl-border-2 w-full border px-4 py-3 font-mono text-sm transition-colors focus:outline-none disabled:opacity-30"
-        />
-      </div>
+          <div>
+            <label className="text-fl-muted-2 mb-2 block font-mono text-xs tracking-widest uppercase">
+              {t('confirmPassword')}
+            </label>
+            <input
+              type="password"
+              value={confirmPassword}
+              onChange={(e) => setConfirmPassword(e.target.value)}
+              placeholder={t('confirmPasswordPlaceholder')}
+              disabled={!password}
+              autoCorrect="off"
+              autoCapitalize="none"
+              spellCheck={false}
+              className="bg-fl-bg border-fl-border text-fl-fg placeholder:text-fl-muted-4 focus:border-fl-border-2 w-full border px-4 py-3 font-mono text-sm transition-colors focus:outline-none disabled:opacity-30"
+            />
+          </div>
+        </>
+      )}
 
       {message && (
         <div

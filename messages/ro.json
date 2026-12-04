@@ -571,7 +571,10 @@
       "hidePassword": "Ascunde parola",
       "accountCreated": "Cont creat. Te poți conecta acum",
       "invalidEmail": "Introdu o adresă de e-mail validă",
-      "forgotPassword": "Ați uitat parola?"
+      "forgotPassword": "Ați uitat parola?",
+      "continueWith": "Continuă cu {provider}",
+      "oidcFailed": "Autentificarea unică a eșuat. Încearcă din nou sau contactează administratorul.",
+      "oidcRegistrationClosed": "Înregistrarea este închisă. Cere acces administratorului."
     },
     "register": {
       "title": "Creează cont",

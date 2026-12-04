@@ -571,7 +571,10 @@
       "hidePassword": "Ocultar contraseña",
       "accountCreated": "Cuenta creada. Ya puedes iniciar sesión",
       "invalidEmail": "Por favor, introduce una dirección de correo válida",
-      "forgotPassword": "¿Olvidaste tu contraseña?"
+      "forgotPassword": "¿Olvidaste tu contraseña?",
+      "continueWith": "Continuar con {provider}",
+      "oidcFailed": "El inicio de sesión único ha fallado. Inténtalo de nuevo o contacta con el administrador.",
+      "oidcRegistrationClosed": "El registro está cerrado. Pide acceso al administrador."
     },
     "register": {
       "title": "Crear cuenta",

@@ -571,7 +571,10 @@
       "hidePassword": "Ukryj hasło",
       "accountCreated": "Konto utworzone. Możesz się teraz zalogować",
       "invalidEmail": "Wprowadź prawidłowy adres e-mail",
-      "forgotPassword": "Zapomniałeś hasła?"
+      "forgotPassword": "Zapomniałeś hasła?",
+      "continueWith": "Kontynuuj z {provider}",
+      "oidcFailed": "Logowanie jednokrotne nie powiodło się. Spróbuj ponownie lub skontaktuj się z administratorem.",
+      "oidcRegistrationClosed": "Rejestracja jest zamknięta. Poproś administratora o dostęp."
     },
     "register": {
       "title": "Utwórz konto",

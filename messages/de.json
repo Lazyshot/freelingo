@@ -571,7 +571,10 @@
       "hidePassword": "Passwort verbergen",
       "accountCreated": "Konto erstellt. Du kannst dich jetzt anmelden",
       "invalidEmail": "Bitte gib eine gültige E-Mail-Adresse ein",
-      "forgotPassword": "Passwort vergessen?"
+      "forgotPassword": "Passwort vergessen?",
+      "continueWith": "Weiter mit {provider}",
+      "oidcFailed": "Die Single-Sign-On-Anmeldung ist fehlgeschlagen. Versuche es erneut oder wende dich an den Administrator.",
+      "oidcRegistrationClosed": "Die Registrierung ist geschlossen. Bitte den Administrator um Zugang."
     },
     "register": {
       "title": "Konto erstellen",
