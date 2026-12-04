@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import re
 from datetime import UTC, datetime
+from typing import Literal
 
 PASSWORD_PATTERN = re.compile(r"^(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z\d]).{10,25}$")
 
@@ -158,6 +159,8 @@ class UserResponse(BaseModel):
     ui_locale: str | None = None
     is_active: bool
     is_verified: bool
+    has_password: bool = True
+    oidc_linked: bool = False
     conversation_max_duration: int
     conversation_inactivity_timeout: int
     conversation_speech_pause: int = 0
@@ -294,3 +297,36 @@ class ResetPasswordRequest(BaseModel):
     @classmethod
     def check_new_password(cls, v: str) -> str:
         return validate_password_strength(v)
+
+
+class OidcPendingResponse(BaseModel):
+    email: str
+    suggested_username: str
+    suggested_display_name: str
+    provider_name: str
+    has_invite: bool
+    plan: Literal["monthly", "yearly"] | None = None
+
+
+class OidcCompleteRegistrationRequest(BaseModel):
+    username: str = Field(min_length=3, max_length=50, pattern=r"^[\w.-]+$")
+    display_name: str | None = Field(default=None, max_length=100)
+    native_language: str = Field(min_length=2, max_length=5)
+    target_language: str = "en-GB"
+    terms_accepted: Literal[True]
+
+    @field_validator("native_language")
+    @classmethod
+    def validate_language(cls, v: str) -> str:
+        if v not in SUPPORTED_LANGUAGES:
+            raise ValueError(f"Unsupported language code: {v}")
+        return v
+
+    @field_validator("target_language")
+    @classmethod
+    def validate_target_language(cls, v: str) -> str:
+        if v not in SUPPORTED_TARGET_LANGUAGES:
+            raise ValueError(
+                f"Unsupported target language. Choose from: {SUPPORTED_TARGET_LANGUAGES}"
+            )
+        return v

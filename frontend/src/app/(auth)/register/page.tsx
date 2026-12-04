@@ -10,6 +10,7 @@ import { apiFetch } from '@/lib/api'
 import {
   checkoutNavigationHref,
   getSelectedPlan,
+  oidcLoginHref,
 } from '@/lib/checkout-navigation'
 import { useAuthStore } from '@/store/auth'
 import { useConfigStore } from '@/store/config'
@@ -41,6 +42,8 @@ function RegisterForm() {
   const searchParams = useSearchParams()
   const invite = searchParams.get('invite')
   const selectedPlan = getSelectedPlan(searchParams.get('plan'))
+  const oidcEnabled = useConfigStore((s) => s.oidcEnabled)
+  const oidcProviderName = useConfigStore((s) => s.oidcProviderName)
   const startSession = useAuthStore((s) => s.startSession)
 
   const [username, setUsername] = useState('')
@@ -427,6 +430,89 @@ function RegisterForm() {
             </button>
           </form>
 
+          {oidcEnabled && (
+            <div className="mt-5 space-y-5">
+              <div className="flex items-center gap-3">
+                <div className="bg-fl-border h-px flex-1" />
+                <span className="text-fl-hint text-fl-muted-4 font-mono tracking-widest uppercase">
+                  {t('orDivider')}
+                </span>
+                <div className="bg-fl-border h-px flex-1" />
+              </div>
+              <a
+                href={oidcLoginHref(selectedPlan, invite)}
+                className="border-fl-border text-fl-fg hover:border-fl-border-2 hover:bg-fl-bg block w-full border py-3 text-center font-mono text-sm font-bold tracking-widest uppercase transition-colors"
+              >
+                {t('oidcContinue', { provider: oidcProviderName })}
+              </a>
+            </div>
+          )}
+
+          <p className="text-fl-label text-fl-muted-2 mt-6 text-center font-mono tracking-wide">
+            {t('hasAccount')}{' '}
+            <Link
+              href={checkoutNavigationHref('/login', selectedPlan, invite)}
+              className="text-fl-muted-1 hover:text-fl-fg transition-colors"
+            >
+              {t('login')}
+            </Link>
+          </p>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function OidcOnlyRegisterCard({
+  invite,
+  selectedPlan,
+  oidcProviderName,
+}: {
+  invite: string | null
+  selectedPlan: ReturnType<typeof getSelectedPlan>
+  oidcProviderName: string
+}) {
+  const t = useTranslations('auth.register')
+  const tCommon = useTranslations('common')
+  return (
+    <div className="bg-fl-bg flex min-h-screen items-center justify-center px-4">
+      <div className="w-full max-w-sm">
+        <div className="mb-10 flex flex-col items-center">
+          <Image
+            src="/logo.png"
+            alt="FreeLingo"
+            width={100}
+            height={100}
+            className="mb-4"
+          />
+          <h1 className="text-fl-fg font-code text-xl font-bold tracking-widest uppercase">
+            FreeLingo
+          </h1>
+          <p className="text-fl-caption text-fl-muted-2 mt-1 font-mono tracking-widest uppercase">
+            {tCommon('tagline')}
+          </p>
+        </div>
+        <div className="border-fl-border bg-fl-surface border p-8">
+          <div className="border-fl-border mb-6 flex items-center gap-2 border-b pb-4">
+            <span className="text-fl-label text-fl-muted-2">●</span>
+            <span className="text-fl-muted-2 font-mono text-xs tracking-widest uppercase">
+              {t('title')}
+            </span>
+            {invite && (
+              <span className="text-fl-hint text-fl-muted-1 ml-auto font-mono tracking-widest uppercase">
+                {t('inviteActive')}
+              </span>
+            )}
+          </div>
+          <p className="text-fl-muted-2 mb-5 font-mono text-xs leading-relaxed">
+            {t('oidcOnlyDescription', { provider: oidcProviderName })}
+          </p>
+          <a
+            href={oidcLoginHref(selectedPlan, invite)}
+            className="bg-fl-accent text-fl-accent-fg hover:bg-fl-accent/90 block w-full py-3 text-center font-mono text-sm font-bold tracking-widest uppercase transition-colors"
+          >
+            {t('oidcContinue', { provider: oidcProviderName })}
+          </a>
           <p className="text-fl-label text-fl-muted-2 mt-6 text-center font-mono tracking-wide">
             {t('hasAccount')}{' '}
             <Link
@@ -449,16 +535,39 @@ function RegistrationGate() {
   const invite = searchParams.get('invite')
   const selectedPlan = getSelectedPlan(searchParams.get('plan'))
   const allowRegistration = useConfigStore((s) => s.allowRegistration)
+  const localAuthEnabled = useConfigStore((s) => s.localAuthEnabled)
+  const oidcEnabled = useConfigStore((s) => s.oidcEnabled)
+  const oidcProviderName = useConfigStore((s) => s.oidcProviderName)
+  const configLoaded = useConfigStore((s) => s.loaded)
   const loadConfig = useConfigStore((s) => s.load)
-  const [configLoading, setConfigLoading] = useState(true)
+  const [configLoading, setConfigLoading] = useState(!configLoaded)
 
-  useEffect(() => {
+  const handleLoadConfig = useCallback(() => {
+    setConfigLoading(true)
     void loadConfig().finally(() => setConfigLoading(false))
   }, [loadConfig])
 
-  // Token validity is checked only by the backend when the form is submitted.
-  if (invite || allowRegistration) return <RegisterForm />
-  if (configLoading) return <PageLoading />
+  useEffect(() => {
+    if (!configLoaded) {
+      handleLoadConfig()
+    }
+  }, [configLoaded, handleLoadConfig])
+
+  // Token validity is checked only by the backend when the form is submitted;
+  // supplied invites open immediately without blocking on config.
+  if (invite || allowRegistration) {
+    if (configLoaded && !localAuthEnabled && oidcEnabled) {
+      return (
+        <OidcOnlyRegisterCard
+          invite={invite}
+          selectedPlan={selectedPlan}
+          oidcProviderName={oidcProviderName}
+        />
+      )
+    }
+    return <RegisterForm />
+  }
+  if (configLoading && !configLoaded) return <PageLoading />
 
   return (
     <div className="bg-fl-bg flex min-h-screen items-center justify-center px-4">
@@ -488,6 +597,15 @@ function RegistrationGate() {
           <p className="border-fl-border bg-fl-bg text-fl-muted-1 mb-5 border px-4 py-4 text-center font-mono text-xs leading-relaxed">
             {t('registrationClosed')}
           </p>
+          {!configLoaded && (
+            <button
+              type="button"
+              onClick={handleLoadConfig}
+              className="border-fl-border text-fl-muted-1 hover:border-fl-border-2 hover:text-fl-fg mb-3 block w-full border py-3 text-center font-mono text-xs tracking-widest uppercase transition-colors"
+            >
+              {tCommon('retry')}
+            </button>
+          )}
           <Link
             href={checkoutNavigationHref('/login', selectedPlan)}
             className="bg-fl-accent text-fl-accent-fg hover:bg-fl-accent/90 block py-3 text-center font-mono text-sm font-bold tracking-widest uppercase transition-colors"

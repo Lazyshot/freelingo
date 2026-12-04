@@ -73,6 +73,25 @@ Responses project private challenges rather than exposing model JSON directly. A
 share the original plan's transaction. Lifecycle, scoring, and deletion implications are defined in
 `grammar-practice.instructions.md`; conversations do not add a grammar-session foreign key.
 
+## User OIDC Identity (`user_oidc_identities`)
+
+Permanent bindings between a FreeLingo user and an external OpenID Connect subject (created by Alembic revision `0064_oidc_authentication`).
+
+**Columns:**
+
+- `id` — integer primary key.
+- `user_id` — indexed non-null foreign key to `users.id` with `ON DELETE CASCADE`.
+- `issuer` — non-null `String(500)` canonical OIDC issuer URL from provider discovery.
+- `subject` — non-null `String(255)` immutable OIDC `sub` claim.
+- `email_at_link` — nullable `String(255)` verified email recorded at link/creation time for provenance only; never used for lookup after binding.
+- `created_at` — non-null naive UTC timestamp.
+- `last_used_at` — nullable naive UTC timestamp updated on OIDC sign-in.
+
+**Constraints:**
+
+- Unique `(issuer, subject)` (`uq_user_oidc_identities_issuer_subject`).
+- Unique `(user_id, issuer)` (`uq_user_oidc_identities_user_issuer`).
+
 ## User (`users`)
 
 Registration, authentication, and user preferences.
@@ -83,7 +102,7 @@ Registration, authentication, and user preferences.
 - `username` — unique public account identifier; login uses email and password.
 - `email` — unique string; nullable at DB level for legacy rows, but required by public registration and admin user creation.
 - `display_name` — string shown in the UI.
-- `hashed_password` — bcrypt hash.
+- `hashed_password` — nullable bcrypt hash (`null` for OIDC-only accounts created without a local password).
 - `role` — string: `"admin"` or `"user"`.
 - `native_language` — string such as `"es"` or `"fr"`; used for flashcard translations and tutor feedback.
 - `target_language` — BCP-47 compatibility mirror, default `en-GB`; active context comes from `UserLanguage` and resource context from `StudyPlan`.

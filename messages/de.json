@@ -571,7 +571,19 @@
       "hidePassword": "Passwort verbergen",
       "accountCreated": "Konto erstellt. Du kannst dich jetzt anmelden",
       "invalidEmail": "Bitte gib eine gültige E-Mail-Adresse ein",
-      "forgotPassword": "Passwort vergessen?"
+      "forgotPassword": "Passwort vergessen?",
+      "orDivider": "oder",
+      "oidcContinue": "Mit {provider} fortfahren",
+      "configLoadWarning": "Einige Anmeldeoptionen konnten nicht geladen werden.",
+      "oidcErrorCancelled": "Die Anmeldung wurde abgebrochen.",
+      "oidcErrorProvider": "Anmeldung über den Identitätsanbieter fehlgeschlagen. Bitte versuche es erneut.",
+      "oidcErrorInvalidState": "Deine Anmeldesitzung ist abgelaufen oder ungültig. Bitte versuche es erneut.",
+      "oidcErrorEmailUnverified": "Dein Identitätsanbieter muss eine bestätigte E-Mail-Adresse bereitstellen.",
+      "oidcErrorAccountInactive": "Dieses Konto ist inaktiv.",
+      "oidcErrorAccountConflict": "Dein Konto konnte nicht automatisch verknüpft werden. Bitte kontaktiere einen Administrator.",
+      "oidcErrorEmailDomainBlocked": "Diese E-Mail-Domain ist nicht zulässig.",
+      "oidcErrorRegistrationClosed": "Die Registrierung ist geschlossen. Sie benötigen einen Einladungscode.",
+      "oidcErrorInvalidInvite": "Ungültiger oder abgelaufener Einladungscode."
     },
     "register": {
       "title": "Konto erstellen",
@@ -605,7 +617,18 @@
       "privacyLink": "Datenschutzerklärung",
       "termsRequired": "Du musst die Bedingungen akzeptieren, um fortzufahren",
       "invalidPassword": "Das Passwort muss 10-25 Zeichen lang sein und mindestens einen Großbuchstaben, eine Zahl und ein Symbol enthalten",
-      "invalidUsernameChars": "Benutzername darf nur Buchstaben, Zahlen, Bindestriche, Unterstriche und Punkte enthalten"
+      "invalidUsernameChars": "Benutzername darf nur Buchstaben, Zahlen, Bindestriche, Unterstriche und Punkte enthalten",
+      "orDivider": "oder",
+      "oidcContinue": "Mit {provider} fortfahren",
+      "oidcOnlyDescription": "Erstelle dein Konto mit {provider}."
+    },
+    "oidcComplete": {
+      "title": "Konto vervollständigen",
+      "description": "Schließe die Einrichtung deines FreeLingo-Kontos mit {provider} ab.",
+      "submit": "Registrierung abschließen",
+      "cancelToLogin": "Zurück zur Anmeldung",
+      "expired": "Diese Registrierungssitzung ist abgelaufen. Bitte melde dich erneut an.",
+      "loadError": "Deine Registrierungssitzung konnte nicht geladen werden. Bitte versuche es erneut."
     },
     "verifyEmail": {
       "title": "E-Mail-Verifizierung",
@@ -622,7 +645,8 @@
       "sending": "Senden...",
       "sent": "Falls diese E-Mail registriert ist, wurde ein Link gesendet.",
       "backToLogin": "Zurück zum Login",
-      "error": "Etwas ist schiefgelaufen. Bitte versuche es erneut."
+      "error": "Etwas ist schiefgelaufen. Bitte versuche es erneut.",
+      "localAuthDisabled": "Die Anmeldung mit Passwort ist auf diesem Server deaktiviert."
     },
     "resetPassword": {
       "title": "Passwort zurücksetzen",
@@ -656,6 +680,9 @@
     "avatarSizeError": "Bild zu groß (max. 2 MB)",
     "displayName": "Anzeigename",
     "email": "E-Mail",
+    "oidcLinkedLabel": "Single Sign-On",
+    "oidcLinkedProvider": "Verbunden über {provider}",
+    "oidcLinkedGeneric": "Verbunden über OIDC",
     "nativeLanguage": "Muttersprache",
     "uiLocale": "Oberflächensprache",
     "uiLocaleHint": "Ändert die Sprache der Menüs und Schaltflächen. Erfordert Seitenneuladen.",

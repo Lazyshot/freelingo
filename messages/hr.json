@@ -571,7 +571,19 @@
       "hidePassword": "Sakrij lozinku",
       "accountCreated": "Račun je stvoren. Sada se možeš prijaviti",
       "invalidEmail": "Unesi valjanu adresu e-pošte",
-      "forgotPassword": "Zaboravljena lozinka?"
+      "forgotPassword": "Zaboravljena lozinka?",
+      "orDivider": "ili",
+      "oidcContinue": "Nastavi putem {provider}",
+      "configLoadWarning": "Neke mogućnosti prijave nisu se mogle učitati.",
+      "oidcErrorCancelled": "Prijava je otkazana.",
+      "oidcErrorProvider": "Prijava putem davatelja identiteta nije uspjela. Pokušaj ponovno.",
+      "oidcErrorInvalidState": "Sesija prijave je istekla ili nije valjana. Pokušaj ponovno.",
+      "oidcErrorEmailUnverified": "Davatelj identiteta mora pružiti potvrđenu adresu e-pošte.",
+      "oidcErrorAccountInactive": "Ovaj račun nije aktivan.",
+      "oidcErrorAccountConflict": "Račun nije moguće automatski povezati. Obrati se administratoru.",
+      "oidcErrorEmailDomainBlocked": "Ova domena e-pošte nije dopuštena.",
+      "oidcErrorRegistrationClosed": "Registracija je zatvorena. Potreban je pozivni kod.",
+      "oidcErrorInvalidInvite": "Neispravan ili istekao pozivni kod."
     },
     "register": {
       "title": "Stvori račun",
@@ -605,7 +617,18 @@
       "privacyLink": "Pravila privatnosti",
       "termsRequired": "Za nastavak moraš prihvatiti uvjete",
       "invalidPassword": "Lozinka mora imati 10–25 znakova, barem jedno veliko slovo, jedan broj i jedan simbol",
-      "invalidUsernameChars": "Korisničko ime smije sadržavati samo slova, brojeve, crtice, podvlake i točke"
+      "invalidUsernameChars": "Korisničko ime smije sadržavati samo slova, brojeve, crtice, podvlake i točke",
+      "orDivider": "ili",
+      "oidcContinue": "Nastavi putem {provider}",
+      "oidcOnlyDescription": "Stvori račun koristeći {provider}."
+    },
+    "oidcComplete": {
+      "title": "Dovrši račun",
+      "description": "Dovrši postavljanje svojeg FreeLingo računa putem {provider}.",
+      "submit": "Dovrši registraciju",
+      "cancelToLogin": "Natrag na prijavu",
+      "expired": "Ova sesija registracije je istekla. Prijavi se ponovno.",
+      "loadError": "Nije moguće učitati sesiju registracije. Pokušaj ponovno."
     },
     "verifyEmail": {
       "title": "Potvrda e-pošte",
@@ -622,7 +645,8 @@
       "sending": "Slanje...",
       "sent": "Ako je ta adresa e-pošte registrirana, poslali smo poveznicu za novu lozinku. Provjeri pristiglu poštu.",
       "backToLogin": "Natrag na prijavu",
-      "error": "Nešto je pošlo po zlu. Pokušaj ponovno."
+      "error": "Nešto je pošlo po zlu. Pokušaj ponovno.",
+      "localAuthDisabled": "Prijava lozinkom onemogućena je na ovom poslužitelju."
     },
     "resetPassword": {
       "title": "Postavi novu lozinku",
@@ -656,6 +680,9 @@
     "avatarSizeError": "Slika je prevelika (najviše 2 MB)",
     "displayName": "Ime za prikaz",
     "email": "Adresa e-pošte",
+    "oidcLinkedLabel": "Jedinstvena prijava (SSO)",
+    "oidcLinkedProvider": "Povezano putem {provider}",
+    "oidcLinkedGeneric": "Povezano putem OIDC-a",
     "nativeLanguage": "Materinski jezik",
     "uiLocale": "Jezik sučelja",
     "uiLocaleHint": "Mijenja jezik izbornika i gumba. Potrebno je ponovno učitati stranicu.",

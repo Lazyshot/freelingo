@@ -571,7 +571,19 @@
       "hidePassword": "Ocultar contraseña",
       "accountCreated": "Cuenta creada. Ya puedes iniciar sesión",
       "invalidEmail": "Por favor, introduce una dirección de correo válida",
-      "forgotPassword": "¿Olvidaste tu contraseña?"
+      "forgotPassword": "¿Olvidaste tu contraseña?",
+      "orDivider": "o",
+      "oidcContinue": "Continuar con {provider}",
+      "configLoadWarning": "No se pudieron cargar algunas opciones de inicio de sesión.",
+      "oidcErrorCancelled": "Se canceló el inicio de sesión.",
+      "oidcErrorProvider": "No se pudo iniciar sesión con tu proveedor de identidad. Inténtalo de nuevo.",
+      "oidcErrorInvalidState": "Tu sesión de inicio de sesión caducó o no es válida. Inténtalo de nuevo.",
+      "oidcErrorEmailUnverified": "Tu proveedor de identidad debe proporcionar un correo electrónico verificado.",
+      "oidcErrorAccountInactive": "Esta cuenta está inactiva.",
+      "oidcErrorAccountConflict": "No se pudo vincular tu cuenta automáticamente. Contacta con un administrador.",
+      "oidcErrorEmailDomainBlocked": "Este dominio de correo electrónico no está permitido.",
+      "oidcErrorRegistrationClosed": "El registro está cerrado. Necesitas un código de invitación.",
+      "oidcErrorInvalidInvite": "El código de invitación no es válido o ha caducado."
     },
     "register": {
       "title": "Crear cuenta",
@@ -605,7 +617,18 @@
       "privacyLink": "Política de privacidad",
       "termsRequired": "Debes aceptar los términos para continuar",
       "invalidPassword": "La contraseña debe tener entre 10 y 25 caracteres e incluir al menos una mayúscula, un número y un símbolo",
-      "invalidUsernameChars": "El nombre de usuario solo puede contener letras, números, guiones, guiones bajos y puntos"
+      "invalidUsernameChars": "El nombre de usuario solo puede contener letras, números, guiones, guiones bajos y puntos",
+      "orDivider": "o",
+      "oidcContinue": "Continuar con {provider}",
+      "oidcOnlyDescription": "Crea tu cuenta usando {provider}."
+    },
+    "oidcComplete": {
+      "title": "Completa tu cuenta",
+      "description": "Termina de configurar tu cuenta de FreeLingo con {provider}.",
+      "submit": "Completar registro",
+      "cancelToLogin": "Volver al inicio de sesión",
+      "expired": "Esta sesión de registro ha caducado. Inicia sesión de nuevo.",
+      "loadError": "No se pudo cargar tu sesión de registro. Inténtalo de nuevo."
     },
     "verifyEmail": {
       "title": "Verificación de correo",
@@ -622,7 +645,8 @@
       "sending": "Enviando...",
       "sent": "Si ese correo está registrado, se ha enviado un enlace. Revisa tu bandeja de entrada.",
       "backToLogin": "Volver al inicio de sesión",
-      "error": "Algo ha ido mal. Por favor, inténtalo de nuevo."
+      "error": "Algo ha ido mal. Por favor, inténtalo de nuevo.",
+      "localAuthDisabled": "El inicio de sesión con contraseña está deshabilitado en este servidor."
     },
     "resetPassword": {
       "title": "Restablecer contraseña",
@@ -656,6 +680,9 @@
     "avatarSizeError": "Imagen demasiado grande (máx. 2 MB)",
     "displayName": "Nombre para mostrar",
     "email": "Correo electrónico",
+    "oidcLinkedLabel": "Inicio de sesión único",
+    "oidcLinkedProvider": "Conectado mediante {provider}",
+    "oidcLinkedGeneric": "Conectado mediante OIDC",
     "nativeLanguage": "Idioma nativo",
     "uiLocale": "Idioma de la interfaz",
     "uiLocaleHint": "Cambia el idioma de menús y botones. Requiere recargar la página.",

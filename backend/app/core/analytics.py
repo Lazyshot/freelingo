@@ -15,6 +15,7 @@ logger = get_logger(__name__)
 
 _SUCCESS_EVENTS = {
     ("POST", "/api/auth/register"): LearningEvent.REGISTRATION_COMPLETED,
+    ("POST", "/api/auth/oidc/complete"): LearningEvent.REGISTRATION_COMPLETED,
     ("GET", "/api/auth/verify-email"): LearningEvent.EMAIL_VERIFIED,
     ("POST", "/api/flashcards/{card_id}/review"): LearningEvent.FLASHCARD_REVIEWED,
     ("POST", "/api/grammar/{slug}/native-help"): LearningEvent.GRAMMAR_HELP_VIEWED,

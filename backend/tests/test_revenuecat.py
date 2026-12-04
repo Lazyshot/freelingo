@@ -808,19 +808,18 @@ async def test_profile_attributes_follow_saved_profile_even_if_provider_fails(
         headers=headers,
         json={
             "display_name": "Updated name",
-            "email": "updated@example.com",
             "native_language": "pt",
         },
     )
     assert response.status_code == 200
     await db_session.refresh(user)
     assert user.display_name == "Updated name"
-    assert user.email == "updated@example.com"
+    assert user.email == "test@example.com"
     assert user.native_language == "pt"
     assert user.subscription_status == "none"
     attributes = json.loads(provider.attribute_requests[0].content)["attributes"]
     assert attributes["$displayName"]["value"] == "Updated name"
-    assert attributes["$email"]["value"] == "updated@example.com"
+    assert attributes["$email"]["value"] == "test@example.com"
     assert attributes["native_language"]["value"] == "pt"
     assert attributes["country_estimate"]["value"] == "PT"
     assert not provider.requests  # Metadata writes never reconcile subscription access.
@@ -843,7 +842,7 @@ async def test_rejected_profile_change_does_not_send_attributes(
     _, headers = test_user
     other, _ = admin_user
     response = await client.patch("/api/auth/me", headers=headers, json={"email": other.email})
-    assert response.status_code == 409
+    assert response.status_code == 403
     assert not provider.attribute_requests
 
 

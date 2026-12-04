@@ -28,6 +28,8 @@ export interface User {
   conversation_speech_pause?: number
   avatar?: string | null
   is_verified?: boolean
+  has_password?: boolean
+  oidc_linked?: boolean
   bio?: string | null
   learning_goals?: string[] | null
   subscription_status?: SubscriptionStatus

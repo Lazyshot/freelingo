@@ -571,7 +571,19 @@
       "hidePassword": "Nascondi password",
       "accountCreated": "Account creato. Puoi ora accedere",
       "invalidEmail": "Inserisci un indirizzo e-mail valido",
-      "forgotPassword": "Hai dimenticato la password?"
+      "forgotPassword": "Hai dimenticato la password?",
+      "orDivider": "o",
+      "oidcContinue": "Continua con {provider}",
+      "configLoadWarning": "Impossibile caricare alcune opzioni di accesso.",
+      "oidcErrorCancelled": "L'accesso è stato annullato.",
+      "oidcErrorProvider": "Impossibile accedere con il provider di identità. Riprova.",
+      "oidcErrorInvalidState": "La sessione di accesso è scaduta o non è valida. Riprova.",
+      "oidcErrorEmailUnverified": "Il provider di identità deve fornire un indirizzo e-mail verificato.",
+      "oidcErrorAccountInactive": "Questo account è inattivo.",
+      "oidcErrorAccountConflict": "Impossibile collegare automaticamente l'account. Contatta un amministratore.",
+      "oidcErrorEmailDomainBlocked": "Questo dominio e-mail non è consentito.",
+      "oidcErrorRegistrationClosed": "La registrazione è chiusa. Hai bisogno di un codice invito.",
+      "oidcErrorInvalidInvite": "Codice invito non valido o scaduto."
     },
     "register": {
       "title": "Crea account",
@@ -605,7 +617,18 @@
       "privacyLink": "Privacy",
       "termsRequired": "Devi accettare i termini per continuare",
       "invalidPassword": "La password deve avere tra 10 e 25 caratteri e includere almeno una maiuscola, un numero e un simbolo",
-      "invalidUsernameChars": "Il nome utente può contenere solo lettere, numeri, trattini, underscore e punti"
+      "invalidUsernameChars": "Il nome utente può contenere solo lettere, numeri, trattini, underscore e punti",
+      "orDivider": "o",
+      "oidcContinue": "Continua con {provider}",
+      "oidcOnlyDescription": "Crea il tuo account usando {provider}."
+    },
+    "oidcComplete": {
+      "title": "Completa il tuo account",
+      "description": "Termina la configurazione del tuo account FreeLingo con {provider}.",
+      "submit": "Completa registrazione",
+      "cancelToLogin": "Torna all'accesso",
+      "expired": "Questa sessione di registrazione è scaduta. Accedi di nuovo.",
+      "loadError": "Impossibile caricare la sessione di registrazione. Riprova."
     },
     "verifyEmail": {
       "title": "Verifica e-mail",
@@ -622,7 +645,8 @@
       "sending": "Invio...",
       "sent": "Se quell'e-mail è registrata, è stato inviato un link.",
       "backToLogin": "Torna al login",
-      "error": "Qualcosa è andato storto. Riprova."
+      "error": "Qualcosa è andato storto. Riprova.",
+      "localAuthDisabled": "L'accesso con password è disabilitato su questo server."
     },
     "resetPassword": {
       "title": "Reimposta password",
@@ -656,6 +680,9 @@
     "avatarSizeError": "Immagine troppo grande (max 2 MB)",
     "displayName": "Nome visualizzato",
     "email": "E-mail",
+    "oidcLinkedLabel": "Single Sign-On",
+    "oidcLinkedProvider": "Connesso tramite {provider}",
+    "oidcLinkedGeneric": "Connesso tramite OIDC",
     "nativeLanguage": "Lingua madre",
     "uiLocale": "Lingua dell'interfaccia",
     "uiLocaleHint": "Cambia la lingua dei menu e dei pulsanti. Richiede il ricaricamento della pagina.",

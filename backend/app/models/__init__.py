@@ -24,6 +24,7 @@ from app.models.review import Review
 from app.models.study_plan import StudyPlan
 from app.models.user import User
 from app.models.user_language import UserLanguage
+from app.models.user_oidc_identity import UserOidcIdentity
 
 __all__ = [
     "BillingCheckout",
@@ -60,4 +61,5 @@ __all__ = [
     "StudyPlan",
     "User",
     "UserLanguage",
+    "UserOidcIdentity",
 ]

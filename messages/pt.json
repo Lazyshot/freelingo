@@ -571,7 +571,19 @@
       "hidePassword": "Ocultar senha",
       "accountCreated": "Conta criada. Você já pode entrar",
       "invalidEmail": "Por favor, insira um endereço de e-mail válido",
-      "forgotPassword": "Esqueceu a senha?"
+      "forgotPassword": "Esqueceu a senha?",
+      "orDivider": "ou",
+      "oidcContinue": "Continuar com {provider}",
+      "configLoadWarning": "Algumas opções de login não puderam ser carregadas.",
+      "oidcErrorCancelled": "O login foi cancelado.",
+      "oidcErrorProvider": "Não foi possível entrar com seu provedor de identidade. Tente novamente.",
+      "oidcErrorInvalidState": "Sua sessão de login expirou ou é inválida. Tente novamente.",
+      "oidcErrorEmailUnverified": "Seu provedor de identidade deve fornecer um endereço de e-mail verificado.",
+      "oidcErrorAccountInactive": "Esta conta está inativa.",
+      "oidcErrorAccountConflict": "Sua conta não pôde ser vinculada automaticamente. Entre em contato com um administrador.",
+      "oidcErrorEmailDomainBlocked": "Este domínio de e-mail não é permitido.",
+      "oidcErrorRegistrationClosed": "O cadastro está fechado. Você precisa de um código de convite.",
+      "oidcErrorInvalidInvite": "Código de convite inválido ou expirado."
     },
     "register": {
       "title": "Criar conta",
@@ -605,7 +617,18 @@
       "privacyLink": "Política de privacidade",
       "termsRequired": "Você deve aceitar os termos para continuar",
       "invalidPassword": "A senha deve ter entre 10 e 25 caracteres e incluir pelo menos uma maiúscula, um número e um símbolo",
-      "invalidUsernameChars": "O nome de usuário só pode conter letras, números, hífens, underscores e pontos"
+      "invalidUsernameChars": "O nome de usuário só pode conter letras, números, hífens, underscores e pontos",
+      "orDivider": "ou",
+      "oidcContinue": "Continuar com {provider}",
+      "oidcOnlyDescription": "Crie sua conta usando {provider}."
+    },
+    "oidcComplete": {
+      "title": "Conclua sua conta",
+      "description": "Termine de configurar sua conta FreeLingo com {provider}.",
+      "submit": "Concluir cadastro",
+      "cancelToLogin": "Voltar para o login",
+      "expired": "Esta sessão de cadastro expirou. Entre novamente.",
+      "loadError": "Não foi possível carregar sua sessão de cadastro. Tente novamente."
     },
     "verifyEmail": {
       "title": "Verificação de e-mail",
@@ -622,7 +645,8 @@
       "sending": "Enviando...",
       "sent": "Se esse e-mail estiver registrado, um link foi enviado.",
       "backToLogin": "Voltar ao login",
-      "error": "Algo deu errado. Por favor, tente novamente."
+      "error": "Algo deu errado. Por favor, tente novamente.",
+      "localAuthDisabled": "O login com senha está desativado neste servidor."
     },
     "resetPassword": {
       "title": "Redefinir senha",
@@ -656,6 +680,9 @@
     "avatarSizeError": "Imagem muito grande (máx. 2 MB)",
     "displayName": "Nome de exibição",
     "email": "E-mail",
+    "oidcLinkedLabel": "Login único",
+    "oidcLinkedProvider": "Conectado via {provider}",
+    "oidcLinkedGeneric": "Conectado via OIDC",
     "nativeLanguage": "Idioma nativo",
     "uiLocale": "Idioma da interface",
     "uiLocaleHint": "Altera o idioma dos menus e botões. Requer recarregar a página.",

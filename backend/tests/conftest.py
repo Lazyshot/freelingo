@@ -210,22 +210,49 @@ async def db_session(test_engine, setup_db):
 @pytest.fixture
 def mock_redis():
     store = {}
+    ttls = {}
 
     class MockRedis:
         async def setex(self, key, ttl, value):
             store[key] = value
+            ttls[key] = ttl
 
-        async def set(self, key, value, *args, **kwargs):
+        async def set(self, key, value, *args, nx=False, ex=None, **kwargs):
+            if nx and key in store:
+                return False
             store[key] = value
+            if ex is not None:
+                ttls[key] = ex
+            return True
 
         async def get(self, key):
             return store.get(key)
+
+        async def getdel(self, key):
+            ttls.pop(key, None)
+            return store.pop(key, None)
+
+        async def ttl(self, key):
+            if key not in store:
+                return -2
+            return ttls.get(key, -1)
 
         async def delete(self, key):
             if key not in store:
                 return 0
             del store[key]
+            ttls.pop(key, None)
             return 1
+
+        async def eval(self, script, numkeys, *args):
+            # Support the compare-and-delete lock release pattern used in OIDC completion.
+            if numkeys == 1 and len(args) == 2:
+                key, owner = args
+                if store.get(key) == owner:
+                    del store[key]
+                    ttls.pop(key, None)
+                    return 1
+            return 0
 
         async def getex(self, key):
             return store.get(key)

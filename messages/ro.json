@@ -571,7 +571,19 @@
       "hidePassword": "Ascunde parola",
       "accountCreated": "Cont creat. Te poți conecta acum",
       "invalidEmail": "Introdu o adresă de e-mail validă",
-      "forgotPassword": "Ați uitat parola?"
+      "forgotPassword": "Ați uitat parola?",
+      "orDivider": "sau",
+      "oidcContinue": "Continuă cu {provider}",
+      "configLoadWarning": "Unele opțiuni de conectare nu au putut fi încărcate.",
+      "oidcErrorCancelled": "Conectarea a fost anulată.",
+      "oidcErrorProvider": "Nu te-ai putut conecta prin furnizorul de identitate. Încearcă din nou.",
+      "oidcErrorInvalidState": "Sesiunea de conectare a expirat sau este invalidă. Încearcă din nou.",
+      "oidcErrorEmailUnverified": "Furnizorul de identitate trebuie să ofere o adresă de e-mail verificată.",
+      "oidcErrorAccountInactive": "Acest cont este inactiv.",
+      "oidcErrorAccountConflict": "Contul tău nu a putut fi asociat automat. Contactează un administrator.",
+      "oidcErrorEmailDomainBlocked": "Acest domeniu de e-mail nu este permis.",
+      "oidcErrorRegistrationClosed": "Înregistrarea este închisă. Ai nevoie de un cod de invitație.",
+      "oidcErrorInvalidInvite": "Cod de invitație invalid sau expirat."
     },
     "register": {
       "title": "Creează cont",
@@ -605,7 +617,18 @@
       "privacyLink": "Politica de confidențialitate",
       "termsRequired": "Trebuie să accepți termenii pentru a continua",
       "invalidPassword": "Parola trebuie să aibă între 10 şi 25 de caractere şi să includă cel puțin o majusculă, o cifră şi un simbol",
-      "invalidUsernameChars": "Numele de utilizator poate conține doar litere, cifre, cratime, underscore și puncte"
+      "invalidUsernameChars": "Numele de utilizator poate conține doar litere, cifre, cratime, underscore și puncte",
+      "orDivider": "sau",
+      "oidcContinue": "Continuă cu {provider}",
+      "oidcOnlyDescription": "Creează-ți contul folosind {provider}."
+    },
+    "oidcComplete": {
+      "title": "Finalizează contul",
+      "description": "Finalizează configurarea contului tău FreeLingo cu {provider}.",
+      "submit": "Finalizează înregistrarea",
+      "cancelToLogin": "Înapoi la conectare",
+      "expired": "Această sesiune de înregistrare a expirat. Conectează-te din nou.",
+      "loadError": "Nu s-a putut încărca sesiunea de înregistrare. Încearcă din nou."
     },
     "verifyEmail": {
       "title": "Verificare e-mail",
@@ -622,7 +645,8 @@
       "sending": "Se trimite...",
       "sent": "Dacă acel e-mail este înregistrat, a fost trimis un link.",
       "backToLogin": "Înapoi la autentificare",
-      "error": "Ceva a mers greșit. Vă rugăm să încercați din nou."
+      "error": "Ceva a mers greșit. Vă rugăm să încercați din nou.",
+      "localAuthDisabled": "Conectarea cu parolă este dezactivată pe acest server."
     },
     "resetPassword": {
       "title": "Resetare parolă",
@@ -656,6 +680,9 @@
     "avatarSizeError": "Imaginea este prea mare (max. 2 MB)",
     "displayName": "Nume afișat",
     "email": "E-mail",
+    "oidcLinkedLabel": "Autentificare unică",
+    "oidcLinkedProvider": "Conectat prin {provider}",
+    "oidcLinkedGeneric": "Conectat prin OIDC",
     "nativeLanguage": "Limbă maternă",
     "uiLocale": "Limba interfeței",
     "uiLocaleHint": "Schimbă limba meniurilor și butoanelor. Necesită reîncărcarea paginii.",

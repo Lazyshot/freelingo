@@ -27,6 +27,14 @@ export function mapUser(
     conversation_speech_pause: data.conversation_speech_pause,
     avatar: 'avatar' in data ? data.avatar : (current?.avatar ?? null),
     is_verified: data.is_verified ?? current?.is_verified ?? true,
+    has_password:
+      typeof data.has_password === 'boolean'
+        ? data.has_password
+        : (current?.has_password ?? true),
+    oidc_linked:
+      typeof data.oidc_linked === 'boolean'
+        ? data.oidc_linked
+        : (current?.oidc_linked ?? false),
     bio: data.bio ?? current?.bio ?? null,
     learning_goals: data.learning_goals ?? current?.learning_goals ?? null,
     subscription_status:

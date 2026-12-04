@@ -10,10 +10,23 @@ import { apiFetch } from '@/lib/api'
 import {
   checkoutNavigationHref,
   getSelectedPlan,
+  oidcLoginHref,
 } from '@/lib/checkout-navigation'
 import { mapUser } from '@/lib/mappers'
 import { useAuthStore } from '@/store/auth'
 import { useConfigStore } from '@/store/config'
+
+const OIDC_ERROR_KEYS: Record<string, string> = {
+  cancelled: 'oidcErrorCancelled',
+  provider_error: 'oidcErrorProvider',
+  invalid_state: 'oidcErrorInvalidState',
+  email_unverified: 'oidcErrorEmailUnverified',
+  account_inactive: 'oidcErrorAccountInactive',
+  account_conflict: 'oidcErrorAccountConflict',
+  email_domain_blocked: 'oidcErrorEmailDomainBlocked',
+  registration_closed: 'oidcErrorRegistrationClosed',
+  invalid_invite: 'oidcErrorInvalidInvite',
+}
 
 function LoginForm() {
   const t = useTranslations('auth.login')
@@ -21,14 +34,33 @@ function LoginForm() {
   const router = useRouter()
   const searchParams = useSearchParams()
   const registered = searchParams.get('registered') === 'true'
+  const oidcErrorParam = searchParams.get('oidc_error')
   const selectedPlan = getSelectedPlan(searchParams.get('plan'))
   const invite = searchParams.get('invite')
   const allowRegistration = useConfigStore((s) => s.allowRegistration)
+  const localAuthEnabled = useConfigStore((s) => s.localAuthEnabled)
+  const oidcEnabled = useConfigStore((s) => s.oidcEnabled)
+  const oidcProviderName = useConfigStore((s) => s.oidcProviderName)
+  const configLoaded = useConfigStore((s) => s.loaded)
   const loadConfig = useConfigStore((s) => s.load)
+  const [configPending, setConfigPending] = useState(!configLoaded)
+
+  const handleLoadConfig = useCallback(() => {
+    setConfigPending(true)
+    void loadConfig().finally(() => setConfigPending(false))
+  }, [loadConfig])
 
   useEffect(() => {
-    void loadConfig()
-  }, [loadConfig])
+    if (!configLoaded) {
+      handleLoadConfig()
+    }
+  }, [configLoaded, handleLoadConfig])
+
+  const oidcErrorKey =
+    oidcErrorParam && oidcErrorParam in OIDC_ERROR_KEYS
+      ? OIDC_ERROR_KEYS[oidcErrorParam]
+      : null
+  const oidcErrorMessage = oidcErrorKey ? t(oidcErrorKey) : ''
 
   const startSession = useAuthStore((s) => s.startSession)
   const setUser = useAuthStore((s) => s.setUser)
@@ -132,6 +164,10 @@ function LoginForm() {
     [email, password, router, selectedPlan, startSession, setUser, t]
   )
 
+  const showLocalForm = !configLoaded || localAuthEnabled
+  const showOidcButton = configLoaded && oidcEnabled
+  const displayedError = error || oidcErrorMessage
+
   return (
     <div className="bg-fl-bg flex min-h-screen items-center justify-center px-4">
       <div className="w-full max-w-sm">
@@ -166,103 +202,141 @@ function LoginForm() {
               ✓ {t('accountCreated')}
             </div>
           )}
-          {error && (
+          {displayedError && (
             <div className="border-fl-error/40 text-fl-error mb-5 border px-4 py-3 font-mono text-xs tracking-wide">
-              ✕ {error}
+              ✕ {displayedError}
+            </div>
+          )}
+          {!configPending && !configLoaded && (
+            <div className="border-fl-border text-fl-muted-2 mb-5 flex items-center justify-between gap-3 border px-4 py-3 font-mono text-xs">
+              <span>{t('configLoadWarning')}</span>
+              <button
+                type="button"
+                onClick={handleLoadConfig}
+                className="text-fl-fg underline underline-offset-4 transition-colors"
+              >
+                {tCommon('retry')}
+              </button>
             </div>
           )}
 
-          <form onSubmit={handleSubmit} noValidate className="space-y-4">
-            <div>
-              <label className="text-fl-muted-2 mb-2 block font-mono text-xs tracking-widest uppercase">
-                {t('email')}
-              </label>
-              <input
-                type="text"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                autoComplete="username"
-                autoCorrect="off"
-                autoCapitalize="none"
-                spellCheck={false}
-                className="bg-fl-bg border-fl-border text-fl-fg focus:border-fl-border-2 w-full border px-4 py-3 font-mono text-sm transition-colors focus:outline-none"
-              />
-            </div>
-            <div>
-              <label className="text-fl-muted-2 mb-2 block font-mono text-xs tracking-widest uppercase">
-                {t('password')}
-              </label>
-              <div className="relative">
+          {showLocalForm && (
+            <form onSubmit={handleSubmit} noValidate className="space-y-4">
+              <div>
+                <label className="text-fl-muted-2 mb-2 block font-mono text-xs tracking-widest uppercase">
+                  {t('email')}
+                </label>
                 <input
-                  type={showPassword ? 'text' : 'password'}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  autoComplete="current-password"
+                  type="text"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  autoComplete="username"
                   autoCorrect="off"
                   autoCapitalize="none"
                   spellCheck={false}
-                  className="bg-fl-bg border-fl-border text-fl-fg focus:border-fl-border-2 w-full border px-4 py-3 pr-11 font-mono text-sm transition-colors focus:outline-none"
+                  className="bg-fl-bg border-fl-border text-fl-fg focus:border-fl-border-2 w-full border px-4 py-3 font-mono text-sm transition-colors focus:outline-none"
                 />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword((v) => !v)}
-                  className="text-fl-muted-4 hover:text-fl-muted-0 absolute inset-y-0 right-0 flex items-center px-3 transition-colors"
-                  aria-label={
-                    showPassword ? t('hidePassword') : t('showPassword')
-                  }
-                >
-                  {showPassword ? (
-                    <svg
-                      xmlns="http://www.w3.org/2000/svg"
-                      width="16"
-                      height="16"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    >
-                      <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94" />
-                      <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19" />
-                      <line x1="1" y1="1" x2="23" y2="23" />
-                    </svg>
-                  ) : (
-                    <svg
-                      xmlns="http://www.w3.org/2000/svg"
-                      width="16"
-                      height="16"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    >
-                      <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
-                      <circle cx="12" cy="12" r="3" />
-                    </svg>
-                  )}
-                </button>
               </div>
-            </div>
-            <button
-              type="submit"
-              disabled={loading}
-              className="bg-fl-accent text-fl-accent-fg hover:bg-fl-accent/90 mt-2 w-full py-3 font-mono text-sm font-bold tracking-widest uppercase transition-colors disabled:opacity-40"
-            >
-              {loading ? (
-                <>
-                  <Loader2 className="mr-2 inline h-4 w-4 animate-spin" />
-                  {t('signingIn')}
-                </>
-              ) : (
-                t('submit')
-              )}
-            </button>
-          </form>
+              <div>
+                <label className="text-fl-muted-2 mb-2 block font-mono text-xs tracking-widest uppercase">
+                  {t('password')}
+                </label>
+                <div className="relative">
+                  <input
+                    type={showPassword ? 'text' : 'password'}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    autoComplete="current-password"
+                    autoCorrect="off"
+                    autoCapitalize="none"
+                    spellCheck={false}
+                    className="bg-fl-bg border-fl-border text-fl-fg focus:border-fl-border-2 w-full border px-4 py-3 pr-11 font-mono text-sm transition-colors focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((v) => !v)}
+                    className="text-fl-muted-4 hover:text-fl-muted-0 absolute inset-y-0 right-0 flex items-center px-3 transition-colors"
+                    aria-label={
+                      showPassword ? t('hidePassword') : t('showPassword')
+                    }
+                  >
+                    {showPassword ? (
+                      <svg
+                        xmlns="http://www.w3.org/2000/svg"
+                        width="16"
+                        height="16"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      >
+                        <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94" />
+                        <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19" />
+                        <line x1="1" y1="1" x2="23" y2="23" />
+                      </svg>
+                    ) : (
+                      <svg
+                        xmlns="http://www.w3.org/2000/svg"
+                        width="16"
+                        height="16"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      >
+                        <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                        <circle cx="12" cy="12" r="3" />
+                      </svg>
+                    )}
+                  </button>
+                </div>
+              </div>
+              <button
+                type="submit"
+                disabled={loading}
+                className="bg-fl-accent text-fl-accent-fg hover:bg-fl-accent/90 mt-2 w-full py-3 font-mono text-sm font-bold tracking-widest uppercase transition-colors disabled:opacity-40"
+              >
+                {loading ? (
+                  <>
+                    <Loader2 className="mr-2 inline h-4 w-4 animate-spin" />
+                    {t('signingIn')}
+                  </>
+                ) : (
+                  t('submit')
+                )}
+              </button>
+            </form>
+          )}
 
-          {(allowRegistration || invite) && (
+          {showOidcButton && (
+            <div className={showLocalForm ? 'mt-5 space-y-5' : 'space-y-4'}>
+              {showLocalForm && (
+                <div className="flex items-center gap-3">
+                  <div className="bg-fl-border h-px flex-1" />
+                  <span className="text-fl-hint text-fl-muted-4 font-mono tracking-widest uppercase">
+                    {t('orDivider')}
+                  </span>
+                  <div className="bg-fl-border h-px flex-1" />
+                </div>
+              )}
+              <a
+                href={oidcLoginHref(selectedPlan, invite)}
+                className={
+                  showLocalForm
+                    ? 'border-fl-border text-fl-fg hover:border-fl-border-2 hover:bg-fl-bg block w-full border py-3 text-center font-mono text-sm font-bold tracking-widest uppercase transition-colors'
+                    : 'bg-fl-accent text-fl-accent-fg hover:bg-fl-accent/90 block w-full py-3 text-center font-mono text-sm font-bold tracking-widest uppercase transition-colors'
+                }
+              >
+                {t('oidcContinue', { provider: oidcProviderName })}
+              </a>
+            </div>
+          )}
+
+          {showLocalForm && (allowRegistration || invite) && (
             <p className="text-fl-label text-fl-muted-2 mt-6 text-center font-mono tracking-wide">
               {t('noAccount')}{' '}
               <Link
@@ -273,14 +347,16 @@ function LoginForm() {
               </Link>
             </p>
           )}
-          <p className="text-fl-label text-fl-muted-4 mt-3 text-center font-mono tracking-wide">
-            <Link
-              href="/forgot-password"
-              className="hover:text-fl-muted-2 transition-colors"
-            >
-              {t('forgotPassword')}
-            </Link>
-          </p>
+          {showLocalForm && (
+            <p className="text-fl-label text-fl-muted-4 mt-3 text-center font-mono tracking-wide">
+              <Link
+                href="/forgot-password"
+                className="hover:text-fl-muted-2 transition-colors"
+              >
+                {t('forgotPassword')}
+              </Link>
+            </p>
+          )}
         </div>
       </div>
     </div>

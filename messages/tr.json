@@ -571,7 +571,19 @@
       "hidePassword": "Parolayı gizle",
       "accountCreated": "Hesap oluşturuldu. Artık giriş yapabilirsiniz",
       "invalidEmail": "Lütfen geçerli bir e-posta adresi girin",
-      "forgotPassword": "Parolanızı mı unuttunuz?"
+      "forgotPassword": "Parolanızı mı unuttunuz?",
+      "orDivider": "veya",
+      "oidcContinue": "{provider} ile devam et",
+      "configLoadWarning": "Bazı giriş seçenekleri yüklenemedi.",
+      "oidcErrorCancelled": "Giriş iptal edildi.",
+      "oidcErrorProvider": "Kimlik sağlayıcınızla giriş yapılamadı. Lütfen tekrar deneyin.",
+      "oidcErrorInvalidState": "Giriş oturumunuzun süresi doldu veya geçersiz. Lütfen tekrar deneyin.",
+      "oidcErrorEmailUnverified": "Kimlik sağlayıcınız doğrulanmış bir e-posta adresi sağlamalıdır.",
+      "oidcErrorAccountInactive": "Bu hesap etkin değil.",
+      "oidcErrorAccountConflict": "Hesabınız otomatik olarak bağlanamadı. Lütfen bir yöneticiyle iletişime geçin.",
+      "oidcErrorEmailDomainBlocked": "Bu e-posta alan adına izin verilmiyor.",
+      "oidcErrorRegistrationClosed": "Kayıtlar kapalı. Bir davet koduna ihtiyacınız var.",
+      "oidcErrorInvalidInvite": "Geçersiz veya süresi dolmuş davet kodu."
     },
     "register": {
       "title": "Hesap oluştur",
@@ -605,7 +617,18 @@
       "privacyLink": "Gizlilik Politikası",
       "termsRequired": "Devam etmek için koşulları kabul etmelisiniz",
       "invalidPassword": "Parola 10-25 karakter olmalı ve en az bir büyük harf, bir rakam ve bir sembol içermelidir",
-      "invalidUsernameChars": "Kullanıcı adı yalnızca harf, rakam, kısa çizgi, alt çizgi ve nokta içerebilir"
+      "invalidUsernameChars": "Kullanıcı adı yalnızca harf, rakam, kısa çizgi, alt çizgi ve nokta içerebilir",
+      "orDivider": "veya",
+      "oidcContinue": "{provider} ile devam et",
+      "oidcOnlyDescription": "{provider} kullanarak hesabınızı oluşturun."
+    },
+    "oidcComplete": {
+      "title": "Hesabınızı tamamlayın",
+      "description": "{provider} ile FreeLingo hesabınızın kurulumunu tamamlayın.",
+      "submit": "Kaydı tamamla",
+      "cancelToLogin": "Girişe dön",
+      "expired": "Bu kayıt oturumunun süresi doldu. Lütfen tekrar giriş yapın.",
+      "loadError": "Kayıt oturumunuz yüklenemedi. Lütfen tekrar deneyin."
     },
     "verifyEmail": {
       "title": "E-posta doğrulama",
@@ -622,7 +645,8 @@
       "sending": "Gönderiliyor...",
       "sent": "Bu e-posta adresi kayıtlıysa bir sıfırlama bağlantısı gönderildi. Gelen kutunuzu kontrol edin.",
       "backToLogin": "Girişe dön",
-      "error": "Bir şeyler ters gitti. Lütfen tekrar deneyin."
+      "error": "Bir şeyler ters gitti. Lütfen tekrar deneyin.",
+      "localAuthDisabled": "Bu sunucuda parolayla giriş devre dışı bırakılmıştır."
     },
     "resetPassword": {
       "title": "Parolayı sıfırla",
@@ -656,6 +680,9 @@
     "avatarSizeError": "Görsel çok büyük (en fazla 2 MB)",
     "displayName": "Görünen Ad",
     "email": "E-posta",
+    "oidcLinkedLabel": "Tek Oturum Açma",
+    "oidcLinkedProvider": "{provider} ile bağlı",
+    "oidcLinkedGeneric": "OIDC ile bağlı",
     "nativeLanguage": "Ana Dil",
     "uiLocale": "Arayüz Dili",
     "uiLocaleHint": "Menülerin ve düğmelerin dilini değiştirir. Sayfanın yeniden yüklenmesi gerekir.",

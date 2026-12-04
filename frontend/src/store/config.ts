@@ -14,6 +14,9 @@ export interface DashboardBanner {
 interface ConfigStore {
   analyticsEnabled: boolean
   allowRegistration: boolean
+  localAuthEnabled: boolean
+  oidcEnabled: boolean
+  oidcProviderName: string
   stripeEnabled: boolean
   stripeTrialDays: number
   freemiumTrialEnabled: boolean
@@ -35,6 +38,9 @@ let loading: Promise<void> | null = null
 export const useConfigStore = create<ConfigStore>((set, get) => ({
   analyticsEnabled: false,
   allowRegistration: false,
+  localAuthEnabled: true,
+  oidcEnabled: false,
+  oidcProviderName: 'SSO',
   stripeEnabled: false,
   stripeTrialDays: 0,
   freemiumTrialEnabled: true,
@@ -77,6 +83,13 @@ export const useConfigStore = create<ConfigStore>((set, get) => ({
         set({
           analyticsEnabled: data.analytics_enabled === true,
           allowRegistration: data.allow_registration === true,
+          localAuthEnabled: data.local_auth_enabled !== false,
+          oidcEnabled: data.oidc_enabled === true,
+          oidcProviderName:
+            typeof data.oidc_provider_name === 'string' &&
+            data.oidc_provider_name.trim()
+              ? data.oidc_provider_name.trim()
+              : 'SSO',
           stripeEnabled: data.stripe_enabled ?? false,
           stripeTrialDays: data.stripe_trial_days ?? 0,
           freemiumTrialEnabled: data.freemium_trial_enabled ?? true,

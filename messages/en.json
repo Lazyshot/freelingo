@@ -571,7 +571,19 @@
       "hidePassword": "Hide password",
       "accountCreated": "Account created. You can now sign in",
       "invalidEmail": "Please enter a valid email address",
-      "forgotPassword": "Forgot your password?"
+      "forgotPassword": "Forgot your password?",
+      "orDivider": "or",
+      "oidcContinue": "Continue with {provider}",
+      "configLoadWarning": "Some sign-in options could not be loaded.",
+      "oidcErrorCancelled": "Sign-in was cancelled.",
+      "oidcErrorProvider": "Could not sign in with your identity provider. Please try again.",
+      "oidcErrorInvalidState": "Your sign-in session expired or was invalid. Please try again.",
+      "oidcErrorEmailUnverified": "Your identity provider must provide a verified email address.",
+      "oidcErrorAccountInactive": "This account is inactive.",
+      "oidcErrorAccountConflict": "Your account could not be linked automatically. Please contact an administrator.",
+      "oidcErrorEmailDomainBlocked": "This email domain is not allowed.",
+      "oidcErrorRegistrationClosed": "Registration is closed. You need an invite code.",
+      "oidcErrorInvalidInvite": "Invalid or expired invite code."
     },
     "register": {
       "title": "Create account",
@@ -605,7 +617,18 @@
       "privacyLink": "Privacy Policy",
       "termsRequired": "You must accept the terms to continue",
       "invalidPassword": "Password must be 10-25 characters and include at least one uppercase letter, one number, and one symbol",
-      "invalidUsernameChars": "Username can only contain letters, numbers, hyphens, underscores and dots"
+      "invalidUsernameChars": "Username can only contain letters, numbers, hyphens, underscores and dots",
+      "orDivider": "or",
+      "oidcContinue": "Continue with {provider}",
+      "oidcOnlyDescription": "Create your account using {provider}."
+    },
+    "oidcComplete": {
+      "title": "Complete your account",
+      "description": "Finish setting up your FreeLingo account with {provider}.",
+      "submit": "Complete registration",
+      "cancelToLogin": "Back to sign in",
+      "expired": "This sign-up session has expired. Please sign in again.",
+      "loadError": "Could not load your sign-up session. Please try again."
     },
     "verifyEmail": {
       "title": "Email verification",
@@ -622,7 +645,8 @@
       "sending": "Sending...",
       "sent": "If that email is registered, a reset link has been sent. Check your inbox.",
       "backToLogin": "Back to login",
-      "error": "Something went wrong. Please try again."
+      "error": "Something went wrong. Please try again.",
+      "localAuthDisabled": "Password sign-in is disabled on this server."
     },
     "resetPassword": {
       "title": "Reset password",
@@ -656,6 +680,9 @@
     "avatarSizeError": "Image too large (max 2 MB)",
     "displayName": "Display Name",
     "email": "Email",
+    "oidcLinkedLabel": "Single Sign-On",
+    "oidcLinkedProvider": "Connected via {provider}",
+    "oidcLinkedGeneric": "Connected via OIDC",
     "nativeLanguage": "Native Language",
     "uiLocale": "Interface Language",
     "uiLocaleHint": "Changes the language of menus and buttons. Requires page reload.",

@@ -42,6 +42,8 @@ describe('mapUser', () => {
       conversation_inactivity_timeout: 30,
       avatar: 'https://example.com/avatar.png',
       is_verified: true,
+      has_password: true,
+      oidc_linked: false,
       bio: 'Hello',
       learning_goals: ['travel', 'work'],
       subscription_status: 'active',

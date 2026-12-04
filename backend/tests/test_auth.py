@@ -286,8 +286,8 @@ async def test_patch_me(client, test_user):
 
 
 @pytest.mark.asyncio
-async def test_patch_me_duplicate_email(client, db_session):
-    """M-03: PATCH /me should reject an email already used by another user."""
+async def test_patch_me_email_change_forbidden(client, db_session):
+    """Email addresses are read-only and cannot be changed through PATCH /me."""
     from app.core.security import create_access_token, hash_password
     from app.models.user import User
 
@@ -322,7 +322,14 @@ async def test_patch_me_duplicate_email(client, db_session):
         headers=headers,
         json={"email": "user_a@test.com"},
     )
-    assert response.status_code == 409
+    assert response.status_code == 403
+
+    response_new = await client.patch(
+        "/api/auth/me",
+        headers=headers,
+        json={"email": "brand_new@test.com"},
+    )
+    assert response_new.status_code == 403
 
 
 @pytest.mark.asyncio

@@ -571,7 +571,19 @@
       "hidePassword": "Dölj lösenord",
       "accountCreated": "Kontot har skapats. Du kan nu logga in",
       "invalidEmail": "Ange en giltig e-postadress",
-      "forgotPassword": "Har du glömt lösenordet?"
+      "forgotPassword": "Har du glömt lösenordet?",
+      "orDivider": "eller",
+      "oidcContinue": "Fortsätt med {provider}",
+      "configLoadWarning": "Vissa inloggningsalternativ kunde inte läsas in.",
+      "oidcErrorCancelled": "Inloggningen avbröts.",
+      "oidcErrorProvider": "Det gick inte att logga in via din identitetsleverantör. Försök igen.",
+      "oidcErrorInvalidState": "Din inloggningssession har gått ut eller är ogiltig. Försök igen.",
+      "oidcErrorEmailUnverified": "Din identitetsleverantör måste tillhandahålla en verifierad e-postadress.",
+      "oidcErrorAccountInactive": "Det här kontot är inaktivt.",
+      "oidcErrorAccountConflict": "Ditt konto kunde inte kopplas automatiskt. Kontakta en administratör.",
+      "oidcErrorEmailDomainBlocked": "Den här e-postdomänen är inte tillåten.",
+      "oidcErrorRegistrationClosed": "Registreringen är stängd. Du behöver en inbjudningskod.",
+      "oidcErrorInvalidInvite": "Ogiltig eller utgången inbjudningskod."
     },
     "register": {
       "title": "Skapa konto",
@@ -605,7 +617,18 @@
       "privacyLink": "Integritetspolicyn",
       "termsRequired": "Du måste godkänna villkoren för att fortsätta",
       "invalidPassword": "Lösenordet måste vara 10–25 tecken långt och innehålla minst en stor bokstav, en siffra och en symbol",
-      "invalidUsernameChars": "Användarnamnet får bara innehålla bokstäver, siffror, bindestreck, understreck och punkter"
+      "invalidUsernameChars": "Användarnamnet får bara innehålla bokstäver, siffror, bindestreck, understreck och punkter",
+      "orDivider": "eller",
+      "oidcContinue": "Fortsätt med {provider}",
+      "oidcOnlyDescription": "Skapa ditt konto med {provider}."
+    },
+    "oidcComplete": {
+      "title": "Slutför ditt konto",
+      "description": "Slutför konfigurationen av ditt FreeLingo-konto med {provider}.",
+      "submit": "Slutför registrering",
+      "cancelToLogin": "Tillbaka till inloggningen",
+      "expired": "Den här registreringssessionen har gått ut. Logga in igen.",
+      "loadError": "Det gick inte att läsa in din registreringssession. Försök igen."
     },
     "verifyEmail": {
       "title": "Bekräfta e-postadress",
@@ -622,7 +645,8 @@
       "sending": "Skickar...",
       "sent": "Om e-postadressen är registrerad har en återställningslänk skickats. Kolla din inkorg.",
       "backToLogin": "Tillbaka till inloggningen",
-      "error": "Något gick fel. Försök igen."
+      "error": "Något gick fel. Försök igen.",
+      "localAuthDisabled": "Lösenordsinloggning är inaktiverad på den här servern."
     },
     "resetPassword": {
       "title": "Återställ lösenord",
@@ -656,6 +680,9 @@
     "avatarSizeError": "Bilden är för stor (högst 2 MB)",
     "displayName": "Visningsnamn",
     "email": "E-postadress",
+    "oidcLinkedLabel": "Enkel inloggning",
+    "oidcLinkedProvider": "Ansluten via {provider}",
+    "oidcLinkedGeneric": "Ansluten via OIDC",
     "nativeLanguage": "Modersmål",
     "uiLocale": "Gränssnittsspråk",
     "uiLocaleHint": "Ändrar språket i menyer och på knappar. Sidan behöver laddas om.",

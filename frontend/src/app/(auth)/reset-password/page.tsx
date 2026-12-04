@@ -1,24 +1,33 @@
 'use client'
 
-import { Suspense, useState } from 'react'
+import { Suspense, useEffect, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import { useTranslations } from 'next-intl'
 import { Loader2 } from 'lucide-react'
 import { apiFetch } from '@/lib/api'
+import { useConfigStore } from '@/store/config'
 
 function ResetPasswordContent() {
   const t = useTranslations('auth.resetPassword')
+  const tForgot = useTranslations('auth.forgotPassword')
   const tCommon = useTranslations('common')
   const tRegister = useTranslations('auth.register')
   const router = useRouter()
   const searchParams = useSearchParams()
   const token = searchParams.get('token') ?? ''
+  const localAuthEnabled = useConfigStore((s) => s.localAuthEnabled)
+  const configLoaded = useConfigStore((s) => s.loaded)
+  const loadConfig = useConfigStore((s) => s.load)
   const [password, setPassword] = useState('')
   const [confirm, setConfirm] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [done, setDone] = useState(false)
+
+  useEffect(() => {
+    void loadConfig()
+  }, [loadConfig])
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
@@ -84,7 +93,19 @@ function ResetPasswordContent() {
             </span>
           </div>
 
-          {done ? (
+          {configLoaded && !localAuthEnabled ? (
+            <div className="space-y-4">
+              <p className="text-fl-muted-1 font-mono text-sm leading-relaxed">
+                {tForgot('localAuthDisabled')}
+              </p>
+              <Link
+                href="/login"
+                className="text-fl-muted-2 hover:text-fl-fg block font-mono text-xs underline transition-colors"
+              >
+                {t('backToLogin')}
+              </Link>
+            </div>
+          ) : done ? (
             <p className="text-fl-muted-1 font-mono text-xs leading-relaxed">
               {t('success')}
             </p>

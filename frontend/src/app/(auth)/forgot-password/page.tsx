@@ -1,18 +1,26 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
 import { useTranslations } from 'next-intl'
 import { Loader2 } from 'lucide-react'
 import { apiFetch } from '@/lib/api'
+import { useConfigStore } from '@/store/config'
 
 export default function ForgotPasswordPage() {
   const t = useTranslations('auth.forgotPassword')
+  const localAuthEnabled = useConfigStore((s) => s.localAuthEnabled)
+  const configLoaded = useConfigStore((s) => s.loaded)
+  const loadConfig = useConfigStore((s) => s.load)
   const [email, setEmail] = useState('')
   const [sent, setSent] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
+
+  useEffect(() => {
+    void loadConfig()
+  }, [loadConfig])
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
@@ -57,7 +65,19 @@ export default function ForgotPasswordPage() {
             </span>
           </div>
 
-          {sent ? (
+          {configLoaded && !localAuthEnabled ? (
+            <div className="space-y-4">
+              <p className="text-fl-muted-1 font-mono text-sm leading-relaxed">
+                {t('localAuthDisabled')}
+              </p>
+              <Link
+                href="/login"
+                className="text-fl-muted-2 hover:text-fl-fg block font-mono text-xs underline transition-colors"
+              >
+                {t('backToLogin')}
+              </Link>
+            </div>
+          ) : sent ? (
             <div className="space-y-4">
               <p className="text-fl-muted-1 font-mono text-sm leading-relaxed">
                 {t('sent')}

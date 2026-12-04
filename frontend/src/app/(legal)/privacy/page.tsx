@@ -20,6 +20,7 @@ export default function PrivacyPage() {
   const from = searchParams.get('from')
   const isFromSettings = from === 'settings'
   const isFromRegister = from === 'register'
+  const isFromRegisterOidc = from === 'register-oidc'
   const isFromLanding = from === 'landing'
 
   useEffect(() => {
@@ -27,29 +28,35 @@ export default function PrivacyPage() {
   }, [isFromRegister, loadConfig])
   const backHref = isFromSettings
     ? '/settings'
-    : isFromRegister
-      ? checkoutNavigationHref(
-          allowRegistration || invite ? '/register' : '/login',
-          selectedPlan,
-          invite
-        )
-      : isFromLanding
-        ? '/'
-        : '/'
+    : isFromRegisterOidc
+      ? checkoutNavigationHref('/register/oidc', selectedPlan)
+      : isFromRegister
+        ? checkoutNavigationHref(
+            allowRegistration || invite ? '/register' : '/login',
+            selectedPlan,
+            invite
+          )
+        : isFromLanding
+          ? '/'
+          : '/'
   const backLabel = isFromSettings
     ? t('linkBackSettings')
-    : isFromRegister
-      ? allowRegistration || invite
-        ? t('linkBack')
-        : tRegister('login')
-      : tCommon('back')
+    : isFromRegisterOidc
+      ? t('linkBack')
+      : isFromRegister
+        ? allowRegistration || invite
+          ? t('linkBack')
+          : tRegister('login')
+        : tCommon('back')
   const termsHref = isFromSettings
     ? '/terms?from=settings'
-    : isFromRegister
-      ? checkoutNavigationHref('/terms', selectedPlan, invite)
-      : isFromLanding
-        ? '/terms?from=landing'
-        : '/terms'
+    : isFromRegisterOidc
+      ? checkoutNavigationHref('/terms', selectedPlan, null, 'register-oidc')
+      : isFromRegister
+        ? checkoutNavigationHref('/terms', selectedPlan, invite)
+        : isFromLanding
+          ? '/terms?from=landing'
+          : '/terms'
   const s2Items = [
     t('s2i1'),
     t('s2i2'),

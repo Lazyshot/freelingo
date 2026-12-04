@@ -279,11 +279,12 @@ describe('ProfileSection', () => {
     expect((input as HTMLInputElement).value).toBe('New Name')
   })
 
-  it('updates email on input change', () => {
+  it('renders email input as read-only and disabled', () => {
     render(<ProfileSection />)
-    const input = inputAfterLabelText('email')
-    fireEvent.change(input, { target: { value: 'new@example.com' } })
-    expect((input as HTMLInputElement).value).toBe('new@example.com')
+    const input = inputAfterLabelText('email') as HTMLInputElement
+    expect(input.readOnly).toBe(true)
+    expect(input.disabled).toBe(true)
+    expect(input.value).toBe('test@example.com')
   })
 
   it('updates bio on textarea change', () => {
@@ -819,7 +820,7 @@ describe('ProfileSection', () => {
 
   // ── Sends correct payload ──────────────────────────────────
 
-  it('sends null for empty email and bio', async () => {
+  it('omits email and sends null for empty bio', async () => {
     useAuthStore.setState({
       accessToken: 'test-token',
       user: { ...defaultUser, email: '', bio: '' },
@@ -834,7 +835,7 @@ describe('ProfileSection', () => {
       expect(mockApiFetch).toHaveBeenCalledWith(
         '/api/auth/me',
         expect.objectContaining({
-          body: expect.stringContaining('"email":null'),
+          body: expect.not.stringContaining('"email"'),
         })
       )
       expect(mockApiFetch).toHaveBeenCalledWith(

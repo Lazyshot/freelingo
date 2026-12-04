@@ -241,7 +241,7 @@ and `hr → HR`. Unknown languages clear the estimate and its source instead of 
 RevenueCat's built-in Country is determined separately from transaction data or last-seen IP country.
 
 Attributes are sent during Checkout's RevenueCat reconciliation, explicit self/admin synchronization,
-and after successfully saving name, email, or native language through the profile endpoint. An admin
+and after successfully saving name or native language through the profile endpoint. An admin
 display-name update also sends the target user's current attributes. Existing users can be populated
 through explicit synchronization. Profile reads, ordinary learning requests, and webhooks do not send
 attributes. The helper reloads the persisted profile under the user-row lock and sends `updated_at_ms`

@@ -571,7 +571,19 @@
       "hidePassword": "Wachtwoord verbergen",
       "accountCreated": "Account aangemaakt. Je kunt nu inloggen",
       "invalidEmail": "Voer een geldig e-mailadres in",
-      "forgotPassword": "Wachtwoord vergeten?"
+      "forgotPassword": "Wachtwoord vergeten?",
+      "orDivider": "of",
+      "oidcContinue": "Doorgaan met {provider}",
+      "configLoadWarning": "Sommige inlogopties konden niet worden geladen.",
+      "oidcErrorCancelled": "Inloggen is geannuleerd.",
+      "oidcErrorProvider": "Inloggen met je identiteitsprovider is mislukt. Probeer het opnieuw.",
+      "oidcErrorInvalidState": "Je inlogsessie is verlopen of ongeldig. Probeer het opnieuw.",
+      "oidcErrorEmailUnverified": "Je identiteitsprovider moet een geverifieerd e-mailadres opgeven.",
+      "oidcErrorAccountInactive": "Dit account is inactief.",
+      "oidcErrorAccountConflict": "Je account kon niet automatisch worden gekoppeld. Neem contact op met een beheerder.",
+      "oidcErrorEmailDomainBlocked": "Dit e-maildomein is niet toegestaan.",
+      "oidcErrorRegistrationClosed": "Registratie is gesloten. Je hebt een uitnodigingscode nodig.",
+      "oidcErrorInvalidInvite": "Ongeldige of verlopen uitnodigingscode."
     },
     "register": {
       "title": "Account aanmaken",
@@ -605,7 +617,18 @@
       "privacyLink": "Privacybeleid",
       "termsRequired": "Je moet de voorwaarden accepteren om door te gaan",
       "invalidPassword": "Het wachtwoord moet 10-25 tekens lang zijn en minimaal één hoofdletter, één cijfer en één symbool bevatten",
-      "invalidUsernameChars": "Gebruikersnaam mag alleen letters, cijfers, koppeltekens, underscores en punten bevatten"
+      "invalidUsernameChars": "Gebruikersnaam mag alleen letters, cijfers, koppeltekens, underscores en punten bevatten",
+      "orDivider": "of",
+      "oidcContinue": "Doorgaan met {provider}",
+      "oidcOnlyDescription": "Maak je account aan met {provider}."
+    },
+    "oidcComplete": {
+      "title": "Voltooi je account",
+      "description": "Rond de configuratie van je FreeLingo-account met {provider} af.",
+      "submit": "Registratie voltooien",
+      "cancelToLogin": "Terug naar inloggen",
+      "expired": "Deze registratiesessie is verlopen. Log opnieuw in.",
+      "loadError": "Kan je registratiesessie niet laden. Probeer het opnieuw."
     },
     "verifyEmail": {
       "title": "E-mailverificatie",
@@ -622,7 +645,8 @@
       "sending": "Verzenden...",
       "sent": "Als dat e-mailadres geregistreerd is, is er een link verzonden.",
       "backToLogin": "Terug naar inloggen",
-      "error": "Er is iets misgegaan. Probeer het opnieuw."
+      "error": "Er is iets misgegaan. Probeer het opnieuw.",
+      "localAuthDisabled": "Inloggen met wachtwoord is uitgeschakeld op deze server."
     },
     "resetPassword": {
       "title": "Wachtwoord resetten",
@@ -656,6 +680,9 @@
     "avatarSizeError": "Afbeelding te groot (max. 2 MB)",
     "displayName": "Weergavenaam",
     "email": "E-mail",
+    "oidcLinkedLabel": "Single Sign-On",
+    "oidcLinkedProvider": "Verbonden via {provider}",
+    "oidcLinkedGeneric": "Verbonden via OIDC",
     "nativeLanguage": "Moedertaal",
     "uiLocale": "Interfacetaal",
     "uiLocaleHint": "Wijzigt de taal van menu's en knoppen. Vereist pagina herladen.",

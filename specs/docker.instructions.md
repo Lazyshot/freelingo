@@ -125,6 +125,13 @@ Situations uses the existing Redis weekly quota mechanism and voice services, wi
 service or volume. The allowance does not replace ordinary voice limits; access and accounting belong
 to `subscriptions-freemium.instructions.md`.
 
+Both Compose files forward `LOCAL_AUTH_ENABLED` and the OIDC configuration variables exclusively to
+the backend: `OIDC_ENABLED`, `OIDC_ISSUER_URL`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`,
+`OIDC_REDIRECT_URI`, `OIDC_SCOPES`, `OIDC_PROVIDER_NAME`, and `OIDC_HTTP_TIMEOUT_SECONDS`. All are
+documented in `.env.example`. Startup validation in `backend/app/core/config.py` rejects booting
+with both `LOCAL_AUTH_ENABLED=false` and `OIDC_ENABLED=false`; discovery and JWKS fetches remain
+lazy so IdP startup ordering does not block backend boot.
+
 Freemium defaults remain in backend `Settings`, the Compose interpolation fallbacks, and `.env.example`;
 explicit environment overrides remain authoritative. Keep these sources aligned when changing defaults.
 Quota and no-card trial behavior is defined in `subscriptions-freemium.instructions.md`.

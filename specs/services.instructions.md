@@ -364,6 +364,25 @@ quota value of zero means unlimited.
 Checking and recording are separate. The Redis increment/TTL operation is atomic, but the complete
 check-then-use flow is not one atomic transaction. A freemium feature limit of zero means blocked.
 
+## OpenID Connect client
+
+`oidc_service.py` implements the backend-only generic OIDC client used by `routers/oidc.py`.
+
+- Discovery (`get_discovery_metadata`) fetches `{OIDC_ISSUER_URL}/.well-known/openid-configuration`
+  lazily with `httpx.AsyncClient(timeout=OIDC_HTTP_TIMEOUT_SECONDS, follow_redirects=False)`,
+  validates `http(s)` endpoint URLs and issuer match, and caches metadata in memory for one hour
+  under an `asyncio.Lock`.
+- JWKS retrieval fetches `jwks_uri` asynchronously with the same bounded client, caches for one
+  hour, and performs a single forced refresh on an unknown `kid`.
+- Code exchange (`exchange_code`) sends PKCE `code_verifier` with `client_secret_basic` (RFC 6749
+  §2.3.1 URL-encoded credentials, default) or `client_secret_post` according to discovery metadata.
+- ID token verification (`verify_id_token`) permits only asymmetric JWS algorithms (`RS*`, `ES*`,
+  `PS*`, `EdDSA`), verifies signature, `iss`, `aud`, `azp` (whenever present, and required for
+  multi-audience tokens), `exp`, `iat`, `sub` (1–255 chars), and constant-time `nonce`.
+- Claim extraction (`extract_verified_claims`) enforces non-empty email and strict
+  `email_verified=true`, falling back to `userinfo_endpoint` only when claims are omitted from the
+  ID token (never overriding an explicit non-true `email_verified`) and verifying `userinfo.sub == id_token.sub`.
+
 ## Email
 
 `email_service.py` renders escaped localized HTML and sends mail only when email is enabled. Public

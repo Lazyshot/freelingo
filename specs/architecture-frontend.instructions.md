@@ -42,9 +42,16 @@ to check application and test code together.
 
 ## Route families
 
-- `(auth)`: login, registration, onboarding, account recovery/verification, and billing-return pages
-  outside the authenticated shell and its loading provider. Onboarding and billing returns are
-  included in middleware's protected list.
+- `(auth)`: login, registration, OIDC registration completion (`/register/oidc`), onboarding, account
+  recovery/verification, and billing-return pages outside the authenticated shell and its loading
+  provider. Onboarding and billing returns are included in middleware's protected list. `/login` and
+  `/register` start OIDC sign-in with plain `<a>` navigations to `/api/auth/oidc/login` (avoiding
+  Next.js `<Link>` prefetching). `/register/oidc` uses `fetch(..., { credentials: 'include' })`
+  against `/api/auth/oidc/pending` and `/api/auth/oidc/complete` to avoid `apiFetch` 401 refresh
+  interception, and links to `/terms` and `/privacy` with `from=register-oidc`. `useConfigStore`
+  exposes `localAuthEnabled`, `oidcEnabled`, and `oidcProviderName`; `useAuthStore` `User` includes
+  `has_password` and `oidc_linked` for read-only SSO status and conditional password fields in
+  `ProfileSection` (where email is read-only for all accounts).
 - `(app)`: authenticated shell and learning, resources, account, community, and administration pages.
 - `/grammar-practice`, `/grammar-practice/[topicId]`, and `/grammar-practice/sessions/[uuid]`:
   personal grammar library, topic history/statistics, and saved practice. Grammar resource detail

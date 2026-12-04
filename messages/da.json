@@ -571,7 +571,19 @@
       "hidePassword": "Skjul adgangskode",
       "accountCreated": "Kontoen er oprettet. Du kan nu logge ind",
       "invalidEmail": "Indtast en gyldig e-mailadresse",
-      "forgotPassword": "Har du glemt din adgangskode?"
+      "forgotPassword": "Har du glemt din adgangskode?",
+      "orDivider": "eller",
+      "oidcContinue": "Fortsæt med {provider}",
+      "configLoadWarning": "Nogle loginmuligheder kunne ikke indlæses.",
+      "oidcErrorCancelled": "Login blev annulleret.",
+      "oidcErrorProvider": "Kunne ikke logge ind med din identitetsudbyder. Prøv igen.",
+      "oidcErrorInvalidState": "Din loginsession er udløbet eller ugyldig. Prøv igen.",
+      "oidcErrorEmailUnverified": "Din identitetsudbyder skal give en bekræftet e-mailadresse.",
+      "oidcErrorAccountInactive": "Denne konto er inaktiv.",
+      "oidcErrorAccountConflict": "Din konto kunne ikke tilknyttes automatisk. Kontakt en administrator.",
+      "oidcErrorEmailDomainBlocked": "Dette e-maildomæne er ikke tilladt.",
+      "oidcErrorRegistrationClosed": "Registrering er lukket. Du skal bruge en invitationskode.",
+      "oidcErrorInvalidInvite": "Ugyldig eller udløbet invitationskode."
     },
     "register": {
       "title": "Opret konto",
@@ -605,7 +617,18 @@
       "privacyLink": "Privatlivspolitikken",
       "termsRequired": "Du skal acceptere vilkårene for at fortsætte",
       "invalidPassword": "Adgangskoden skal være på 10–25 tegn og indeholde mindst ét stort bogstav, ét tal og ét symbol",
-      "invalidUsernameChars": "Brugernavnet må kun indeholde bogstaver, tal, bindestreger, understreger og punktummer"
+      "invalidUsernameChars": "Brugernavnet må kun indeholde bogstaver, tal, bindestreger, understreger og punktummer",
+      "orDivider": "eller",
+      "oidcContinue": "Fortsæt med {provider}",
+      "oidcOnlyDescription": "Opret din konto med {provider}."
+    },
+    "oidcComplete": {
+      "title": "Færdiggør din konto",
+      "description": "Afslut opsætningen af din FreeLingo-konto med {provider}.",
+      "submit": "Fuldfør registrering",
+      "cancelToLogin": "Tilbage til login",
+      "expired": "Denne registreringssession er udløbet. Log ind igen.",
+      "loadError": "Kunne ikke indlæse din registreringssession. Prøv igen."
     },
     "verifyEmail": {
       "title": "Bekræft e-mailadresse",
@@ -622,7 +645,8 @@
       "sending": "Sender...",
       "sent": "Hvis e-mailadressen er registreret, har vi sendt et link til nulstilling. Tjek din indbakke.",
       "backToLogin": "Tilbage til login",
-      "error": "Noget gik galt. Prøv igen."
+      "error": "Noget gik galt. Prøv igen.",
+      "localAuthDisabled": "Login med adgangskode er deaktiveret på denne server."
     },
     "resetPassword": {
       "title": "Nulstil adgangskode",
@@ -656,6 +680,9 @@
     "avatarSizeError": "Billedet er for stort (højst 2 MB)",
     "displayName": "Visningsnavn",
     "email": "E-mailadresse",
+    "oidcLinkedLabel": "Single Sign-On",
+    "oidcLinkedProvider": "Forbundet via {provider}",
+    "oidcLinkedGeneric": "Forbundet via OIDC",
     "nativeLanguage": "Modersmål",
     "uiLocale": "Grænsefladesprog",
     "uiLocaleHint": "Ændrer sproget i menuer og på knapper. Siden skal genindlæses.",

@@ -45,6 +45,7 @@ from app.routers import (
     lessons,
     listening,
     memories,
+    oidc,
     phrasebook,
     progress,
     reading,
@@ -80,6 +81,17 @@ async def lifespan(app: FastAPI):  # noqa: ANN201
             "Set a random value of at least 32 characters in your .env file."
         )
 
+    settings.validate_auth()
+    if (
+        settings.OIDC_ENABLED
+        and settings.COOKIE_SECURE
+        and settings.resolved_oidc_redirect_uri.startswith("http://")
+    ):
+        logging.getLogger(__name__).warning(
+            "OIDC_ENABLED with COOKIE_SECURE=true and an http:// redirect URI (%s) "
+            "prevents browsers from sending OIDC cookies on callback.",
+            settings.resolved_oidc_redirect_uri,
+        )
     settings.validate_revenuecat()
     llm_adapter.initialize()
     await asyncio.to_thread(_run_migrations)
@@ -155,6 +167,7 @@ app.add_middleware(AnalyticsMiddleware)
 
 
 app.include_router(auth.router)
+app.include_router(oidc.router)
 app.include_router(analytics.router)
 app.include_router(admin.router)
 app.include_router(admin_analytics.router)

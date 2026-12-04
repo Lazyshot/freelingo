@@ -151,8 +151,10 @@ async def create_user(
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Username already taken")
 
     if data.email:
-        email_check = await db.execute(select(User).where(User.email == data.email))
-        if email_check.scalar_one_or_none():
+        email_check = await db.execute(
+            select(User).where(func.lower(User.email) == data.email.strip().lower())
+        )
+        if email_check.scalars().first():
             raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Email already taken")
 
     user = User(

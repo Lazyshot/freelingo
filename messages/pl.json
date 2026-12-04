@@ -571,7 +571,19 @@
       "hidePassword": "Ukryj hasło",
       "accountCreated": "Konto utworzone. Możesz się teraz zalogować",
       "invalidEmail": "Wprowadź prawidłowy adres e-mail",
-      "forgotPassword": "Zapomniałeś hasła?"
+      "forgotPassword": "Zapomniałeś hasła?",
+      "orDivider": "lub",
+      "oidcContinue": "Kontynuuj z {provider}",
+      "configLoadWarning": "Nie udało się załadować niektórych opcji logowania.",
+      "oidcErrorCancelled": "Logowanie zostało anulowane.",
+      "oidcErrorProvider": "Nie udało się zalogować przez dostawcę tożsamości. Spróbuj ponownie.",
+      "oidcErrorInvalidState": "Twoja sesja logowania wygasła lub jest nieprawidłowa. Spróbuj ponownie.",
+      "oidcErrorEmailUnverified": "Twój dostawca tożsamości musi przekazać zweryfikowany adres e-mail.",
+      "oidcErrorAccountInactive": "To konto jest nieaktywne.",
+      "oidcErrorAccountConflict": "Nie udało się automatycznie połączyć konta. Skontaktuj się z administratorem.",
+      "oidcErrorEmailDomainBlocked": "Ta domena e-mail nie jest dozwolona.",
+      "oidcErrorRegistrationClosed": "Rejestracja jest zamknięta. Potrzebujesz kodu zaproszenia.",
+      "oidcErrorInvalidInvite": "Nieprawidłowy lub wygasły kod zaproszenia."
     },
     "register": {
       "title": "Utwórz konto",
@@ -605,7 +617,18 @@
       "privacyLink": "Politykę prywatności",
       "termsRequired": "Musisz zaakceptować regulamin, aby kontynuować",
       "invalidPassword": "Hasło musi mieć od 10 do 25 znaków i zawierać co najmniej jedną wielką literę, cyfrę i symbol",
-      "invalidUsernameChars": "Nazwa użytkownika może zawierać tylko litery, cyfry, myślniki, podkreślenia i kropki"
+      "invalidUsernameChars": "Nazwa użytkownika może zawierać tylko litery, cyfry, myślniki, podkreślenia i kropki",
+      "orDivider": "lub",
+      "oidcContinue": "Kontynuuj z {provider}",
+      "oidcOnlyDescription": "Utwórz konto za pomocą {provider}."
+    },
+    "oidcComplete": {
+      "title": "Dokończ konfigurację konta",
+      "description": "Dokończ konfigurację konta FreeLingo za pomocą {provider}.",
+      "submit": "Zakończ rejestrację",
+      "cancelToLogin": "Powrót do logowania",
+      "expired": "Ta sesja rejestracji wygasła. Zaloguj się ponownie.",
+      "loadError": "Nie udało się wczytać sesji rejestracji. Spróbuj ponownie."
     },
     "verifyEmail": {
       "title": "Weryfikacja e-mail",
@@ -622,7 +645,8 @@
       "sending": "Wysyłanie...",
       "sent": "Jeśli ten e-mail jest zarejestrowany, link został wysłany.",
       "backToLogin": "Powrót do logowania",
-      "error": "Coś poszło nie tak. Spróbuj ponownie."
+      "error": "Coś poszło nie tak. Spróbuj ponownie.",
+      "localAuthDisabled": "Logowanie hasłem jest wyłączone na tym serwerze."
     },
     "resetPassword": {
       "title": "Resetowanie hasła",
@@ -656,6 +680,9 @@
     "avatarSizeError": "Obraz jest za duży (maks. 2 MB)",
     "displayName": "Wyświetlana nazwa",
     "email": "E-mail",
+    "oidcLinkedLabel": "Jednokrotne logowanie",
+    "oidcLinkedProvider": "Połączono przez {provider}",
+    "oidcLinkedGeneric": "Połączono przez OIDC",
     "nativeLanguage": "Język ojczysty",
     "uiLocale": "Język interfejsu",
     "uiLocaleHint": "Zmienia język menu i przycisków. Wymaga przeładowania strony.",

@@ -51,9 +51,36 @@ token, creates a refresh token in Redis, and sets the refresh token cookie. The 
 form does not select target language; it relies initially on backend default `en-GB` and redirects to
 onboarding.
 
-Login uses email and password. Missing-user verification performs a dummy bcrypt comparison to reduce
-credential-enumeration timing differences. Password validation requires 10-25 characters with an
-uppercase letter, number, and symbol.
+Login supports local email/password (controlled by `LOCAL_AUTH_ENABLED`) and optional single-provider
+OpenID Connect (OIDC, controlled by `OIDC_ENABLED`). Startup validation requires at least one of
+`LOCAL_AUTH_ENABLED` or `OIDC_ENABLED` to be true. Missing-user and passwordless-account verification
+in local login performs a dummy bcrypt comparison to reduce credential-enumeration timing differences.
+Password validation requires 10-25 characters with an uppercase letter, number, and symbol. When
+`LOCAL_AUTH_ENABLED=false`, local login, local registration, password reset, and password change are
+rejected by the backend with HTTP 403, and the frontend hides password forms while keeping the OIDC
+button on Login (without automatic IdP redirect).
+
+OIDC uses Authorization Code flow with PKCE (`S256`) and a required `client_secret` via standard
+discovery (`/.well-known/openid-configuration`). The backend runs the entire flow, binds requests with
+a Redis single-use `oidc_state:{state}` record and an `httpOnly` `oidc_tx` cookie (`path="/api/auth/oidc"`),
+verifies the ID token asymmetrically, and requires both a non-empty email and strict `email_verified=true`.
+Identities bind permanently to `(issuer, subject)` in `user_oidc_identities`; FreeLingo never
+overwrites profile fields on subsequent OIDC logins and does not synchronize roles from OIDC claims.
+When an unknown `(issuer, subject)` presents a verified email matching an existing single account,
+the callback auto-links that account, marks `is_verified=true`, activates any eligible retroactive
+freemium trial, and mints a standard FreeLingo refresh-token session. Brand-new OIDC users are checked
+against `BLOCKED_EMAIL_DOMAINS` and `ALLOW_REGISTRATION` (accepting a preserved `invite` token when
+closed) and redirected with an `httpOnly` `oidc_pending` cookie to `/register/oidc` to confirm
+`username`, `display_name`, `native_language`, and Terms/Privacy acceptance before account creation
+and atomic invite consumption. `POST /api/auth/oidc/complete` emits `LearningEvent.REGISTRATION_COMPLETED`
+for parity with local registration. Logout stays local-only and clears both `refresh_token` and
+`oidc_pending`.
+
+Account email addresses are read-only after creation: `PATCH /api/auth/me` rejects attempts to change
+email with HTTP 403, and Settings renders the email field read-only. Password changes via
+`PATCH /api/auth/me` are rejected with HTTP 403 when `LOCAL_AUTH_ENABLED=false` or the account has no
+local password, and Settings hides password inputs accordingly while showing a read-only SSO indicator
+for OIDC-linked accounts.
 
 The password-reset form displays these requirements in the interface language and checks the 10-25
 character length before submitting, counting Unicode code points consistently with the backend.
@@ -487,7 +514,8 @@ registrations, catalogs, native consumers, announcements, speech, compatibility,
 ## Runtime configuration
 
 Backend `Settings` and environment variables are private configuration. `/api/config` exposes only
-presentation-safe runtime data such as public-registration availability, billing flags/prices,
+presentation-safe runtime data such as public-registration availability, authentication presentation
+flags (`local_auth_enabled`, `oidc_enabled`, `oidc_provider_name`), billing flags/prices,
 freemium trial state, TTS presentation, maintenance state, and active announcement. Available
 target-language codes come from `/api/languages`, not public config.
 

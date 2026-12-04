@@ -2,7 +2,7 @@ import base64
 import json
 import os
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import jwt
 from fastapi import (
@@ -18,7 +18,7 @@ from fastapi import (
 )
 from fastapi.responses import FileResponse
 from redis.asyncio import Redis
-from sqlalchemy import func, select
+from sqlalchemy import exists, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.app_logger import get_logger
@@ -34,6 +34,7 @@ from app.core.security import (
     verify_password,
 )
 from app.models.user import User
+from app.models.user_oidc_identity import UserOidcIdentity
 from app.schemas.auth import (
     ForgotPasswordRequest,
     LoginRequest,
@@ -51,6 +52,80 @@ logger = get_logger(__name__)
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
+OIDC_COOKIE_PATH = "/api/auth/oidc"
+
+
+def set_refresh_cookie(response: Response, refresh_token: str, ttl: int) -> None:
+    response.set_cookie(
+        "refresh_token",
+        refresh_token,
+        path="/",
+        httponly=True,
+        secure=settings.COOKIE_SECURE,
+        samesite="lax",
+        max_age=ttl,
+    )
+
+
+def clear_refresh_cookie(response: Response) -> None:
+    response.delete_cookie(
+        "refresh_token",
+        path="/",
+        httponly=True,
+        secure=settings.COOKIE_SECURE,
+        samesite="lax",
+    )
+
+
+def clear_oidc_cookie(response: Response, name: str) -> None:
+    response.delete_cookie(
+        name,
+        path=OIDC_COOKIE_PATH,
+        httponly=True,
+        secure=settings.COOKIE_SECURE,
+        samesite="lax",
+    )
+
+
+def _require_local_auth() -> None:
+    if not settings.LOCAL_AUTH_ENABLED:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Local password authentication is disabled",
+        )
+
+
+async def ensure_retroactive_freemium_trial(db: AsyncSession, user: User) -> None:
+    """Auto-activate the freemium trial once for eligible existing users (best-effort)."""
+    try:
+        if (
+            settings.STRIPE_ENABLED
+            and settings.FREEMIUM_TRIAL_ENABLED
+            and user.freemium_trial_ends_at is None
+            and not user.freemium_trial_used
+            and user.subscription_status not in ("active", "trialing")
+        ):
+            user.freemium_trial_ends_at = datetime.now(UTC).replace(tzinfo=None) + timedelta(
+                days=settings.FREEMIUM_TRIAL_DAYS
+            )
+            user.freemium_trial_used = True
+            await db.commit()
+    except Exception as exc:
+        await db.rollback()
+        await db.refresh(user)
+        logger.warning("[auth] Freemium trial activation failed (%s)", type(exc).__name__)
+
+
+async def build_user_response(db: AsyncSession, user: User) -> UserResponse:
+    oidc_linked = bool(await db.scalar(select(exists().where(UserOidcIdentity.user_id == user.id))))
+    payload = UserResponse.model_validate(user)
+    return payload.model_copy(
+        update={
+            "has_password": user.hashed_password is not None,
+            "oidc_linked": oidc_linked,
+        }
+    )
+
 
 @router.post("/register", response_model=RegisterResponse)
 @limiter.limit("5/minute")
@@ -61,6 +136,7 @@ async def register(
     db: AsyncSession = Depends(get_db),
     redis: Redis = Depends(get_redis),
 ):
+    _require_local_auth()
     if not settings.ALLOW_REGISTRATION:
         if data.invite_token:
             valid = await redis.get(f"invite:{data.invite_token}")
@@ -89,8 +165,10 @@ async def register(
     if existing.scalar_one_or_none():
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Username already taken")
 
-    email_check = await db.execute(select(User).where(User.email == data.email))
-    if email_check.scalar_one_or_none():
+    email_check = await db.execute(
+        select(User).where(func.lower(User.email) == data.email.strip().lower())
+    )
+    if email_check.scalars().first():
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Email already taken")
 
     user_count = await db.scalar(select(func.count(User.id)))
@@ -113,8 +191,6 @@ async def register(
 
     # Start freemium trial for new users when STRIPE_ENABLED and FREEMIUM_TRIAL_ENABLED
     if settings.STRIPE_ENABLED and settings.FREEMIUM_TRIAL_ENABLED:
-        from datetime import timedelta
-
         user.freemium_trial_ends_at = datetime.now(UTC).replace(tzinfo=None) + timedelta(
             days=settings.FREEMIUM_TRIAL_DAYS
         )
@@ -129,15 +205,7 @@ async def register(
 
     ttl = settings.REFRESH_TOKEN_EXPIRE_DAYS * 86400
     await redis.setex(f"refresh:{refresh_token}", ttl, str(user.id))
-
-    response.set_cookie(
-        "refresh_token",
-        refresh_token,
-        httponly=True,
-        secure=settings.COOKIE_SECURE,
-        samesite="lax",
-        max_age=ttl,
-    )
+    set_refresh_cookie(response, refresh_token, ttl)
 
     # Send verification email asynchronously (fire-and-forget style — errors are logged, not raised)
     if user.email and settings.EMAIL_ENABLED:
@@ -167,11 +235,24 @@ async def login(
     db: AsyncSession = Depends(get_db),
     redis: Redis = Depends(get_redis),
 ):
+    _require_local_auth()
     result = await db.execute(select(User).where(User.email == data.email))
     user = result.scalar_one_or_none()
+    if user is None:
+        ci_matches = (
+            (
+                await db.execute(
+                    select(User).where(func.lower(User.email) == data.email.strip().lower())
+                )
+            )
+            .scalars()
+            .all()
+        )
+        if len(ci_matches) == 1:
+            user = ci_matches[0]
 
     # Always run bcrypt to prevent timing-based user enumeration
-    if user:
+    if user and user.hashed_password:
         password_ok = verify_password(data.password, user.hashed_password)
     else:
         dummy_verify()
@@ -188,15 +269,7 @@ async def login(
 
     ttl = settings.REFRESH_TOKEN_EXPIRE_DAYS * 86400
     await redis.setex(f"refresh:{refresh_token}", ttl, str(user.id))
-
-    response.set_cookie(
-        "refresh_token",
-        refresh_token,
-        httponly=True,
-        secure=settings.COOKIE_SECURE,
-        samesite="lax",
-        max_age=ttl,
-    )
+    set_refresh_cookie(response, refresh_token, ttl)
     return {"access_token": access_token, "token_type": "bearer"}
 
 
@@ -250,15 +323,7 @@ async def refresh(
     new_refresh = create_refresh_token()
     ttl = settings.REFRESH_TOKEN_EXPIRE_DAYS * 86400
     await redis.setex(f"refresh:{new_refresh}", ttl, user_id)
-
-    response.set_cookie(
-        "refresh_token",
-        new_refresh,
-        httponly=True,
-        secure=settings.COOKIE_SECURE,
-        samesite="lax",
-        max_age=ttl,
-    )
+    set_refresh_cookie(response, new_refresh, ttl)
 
     user = await db.get(User, int(user_id))
     if not user:
@@ -280,7 +345,8 @@ async def logout(
     token = request.cookies.get("refresh_token")
     if token:
         await redis.delete(f"refresh:{token}")
-    response.delete_cookie("refresh_token")
+    clear_refresh_cookie(response)
+    clear_oidc_cookie(response, "oidc_pending")
     return {"detail": "Logged out"}
 
 
@@ -291,30 +357,8 @@ async def get_me(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    # Auto-activate freemium trial for eligible existing users who registered
-    # before the freemium launch. One-time, best-effort — if DB write fails,
-    # the user still gets in (the trial is re-evaluated on the next request).
-    try:
-        if (
-            settings.STRIPE_ENABLED
-            and settings.FREEMIUM_TRIAL_ENABLED
-            and current_user.freemium_trial_ends_at is None
-            and not current_user.freemium_trial_used
-            and current_user.subscription_status not in ("active", "trialing")
-        ):
-            from datetime import UTC, datetime, timedelta
-
-            current_user.freemium_trial_ends_at = datetime.now(UTC).replace(
-                tzinfo=None
-            ) + timedelta(days=settings.FREEMIUM_TRIAL_DAYS)
-            current_user.freemium_trial_used = True
-            await db.commit()
-    except Exception as exc:
-        await db.rollback()
-        await db.refresh(current_user)
-        logger.warning("[auth] Freemium trial activation failed (%s)", type(exc).__name__)
-
-    return current_user
+    await ensure_retroactive_freemium_trial(db, current_user)
+    return await build_user_response(db, current_user)
 
 
 @router.patch("/me", response_model=UserResponse)
@@ -325,15 +369,22 @@ async def update_me(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
+    if data.email is not None:
+        current_email = (current_user.email or "").strip().lower()
+        if data.email.strip().lower() != current_email:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Email address cannot be changed",
+            )
+    if data.password is not None:
+        if not settings.LOCAL_AUTH_ENABLED or current_user.hashed_password is None:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Password changes are not allowed for this account",
+            )
+        current_user.hashed_password = hash_password(data.password)
     if data.display_name is not None:
         current_user.display_name = data.display_name
-    if data.email is not None and data.email != current_user.email:
-        dup = await db.execute(select(User).where(User.email == data.email))
-        if dup.scalar_one_or_none():
-            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Email already taken")
-        current_user.email = data.email
-    if data.password is not None:
-        current_user.hashed_password = hash_password(data.password)
     if data.native_language is not None:
         current_user.native_language = data.native_language
     if data.target_language is not None:
@@ -377,12 +428,12 @@ async def update_me(
     await db.refresh(current_user)
     if (
         revenuecat_service.revenuecat_enabled()
-        and {"display_name", "email", "native_language"} & data.model_fields_set
+        and {"display_name", "native_language"} & data.model_fields_set
     ):
         await revenuecat_service.sync_customer_attributes(db, current_user.id)
         await db.commit()
     request.state.preferences_saved = bool(data.model_fields_set)
-    return current_user
+    return await build_user_response(db, current_user)
 
 
 _MAX_AVATAR_BYTES = 2 * 1024 * 1024  # 2 MB
@@ -457,7 +508,7 @@ async def upload_avatar(
     current_user.avatar = f"/api/avatars/{filename}?v={ts}"
     await db.commit()
     await db.refresh(current_user)
-    return current_user
+    return await build_user_response(db, current_user)
 
 
 @router.get("/me/avatar-file", response_model=None)
@@ -510,7 +561,7 @@ async def delete_avatar(
     current_user.avatar = None
     await db.commit()
     await db.refresh(current_user)
-    return current_user
+    return await build_user_response(db, current_user)
 
 
 @router.delete("/me", status_code=status.HTTP_204_NO_CONTENT)
@@ -531,7 +582,8 @@ async def delete_me(
     token = request.cookies.get("refresh_token")
     if token:
         await redis.delete(f"refresh:{token}")
-    response.delete_cookie("refresh_token")
+    clear_refresh_cookie(response)
+    clear_oidc_cookie(response, "oidc_pending")
     # Clean up avatar file from disk before deleting the user record
     old_path = _avatar_path_from_reference(current_user.avatar)
     if old_path and os.path.exists(old_path):
@@ -645,10 +697,23 @@ async def forgot_password(
     db: AsyncSession = Depends(get_db),
     redis: Redis = Depends(get_redis),
 ):
+    _require_local_auth()
     # Always return 200 to avoid user enumeration
     result = await db.execute(select(User).where(User.email == data.email))
     user = result.scalar_one_or_none()
-    if user and settings.EMAIL_ENABLED:
+    if user is None:
+        ci_matches = (
+            (
+                await db.execute(
+                    select(User).where(func.lower(User.email) == data.email.strip().lower())
+                )
+            )
+            .scalars()
+            .all()
+        )
+        if len(ci_matches) == 1:
+            user = ci_matches[0]
+    if user and user.hashed_password is not None and settings.EMAIL_ENABLED:
         reset_token = str(uuid.uuid4())
         await redis.setex(f"reset_password:{reset_token}", 3600, str(user.id))  # 1h
         await email_service.send_reset_password_email(
@@ -665,6 +730,7 @@ async def reset_password(
     db: AsyncSession = Depends(get_db),
     redis: Redis = Depends(get_redis),
 ):
+    _require_local_auth()
     user_id_str = await redis.get(f"reset_password:{data.token}")
     if not user_id_str:
         raise HTTPException(
@@ -674,6 +740,12 @@ async def reset_password(
     user = await db.get(User, int(user_id_str))
     if not user:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
+    if user.hashed_password is None:
+        await redis.delete(f"reset_password:{data.token}")
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid or expired reset token",
+        )
     user.hashed_password = hash_password(data.new_password)
     await db.commit()
     await redis.delete(f"reset_password:{data.token}")

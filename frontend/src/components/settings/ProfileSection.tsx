@@ -6,6 +6,7 @@ import { apiFetch } from '@/lib/api'
 import { clearAvatarCache } from '@/lib/avatar-cache'
 import { mapUser } from '@/lib/mappers'
 import { useAuthStore } from '@/store/auth'
+import { useConfigStore } from '@/store/config'
 import { SUPPORTED_LOCALES } from '@/lib/locales'
 import { AuthAvatarImage } from '@/components/AuthAvatarImage'
 
@@ -64,6 +65,10 @@ export function ProfileSection({ title }: { title?: string } = {}) {
   const currentLocale = useLocale()
   const user = useAuthStore((s) => s.user)
   const setUser = useAuthStore((s) => s.setUser)
+  const localAuthEnabled = useConfigStore((s) => s.localAuthEnabled)
+  const oidcEnabled = useConfigStore((s) => s.oidcEnabled)
+  const oidcProviderName = useConfigStore((s) => s.oidcProviderName)
+  const canChangePassword = localAuthEnabled && user?.has_password !== false
 
   const [displayName, setDisplayName] = useState('')
   const [email, setEmail] = useState('')
@@ -149,7 +154,7 @@ export function ProfileSection({ title }: { title?: string } = {}) {
     const { sessionVersion } = useAuthStore.getState()
     setSaving(true)
     setMessage(null)
-    if (password && password !== confirmPassword) {
+    if (canChangePassword && password && password !== confirmPassword) {
       setMessage({ type: 'err', text: t('passwordMismatch') })
       setSaving(false)
       return
@@ -160,11 +165,10 @@ export function ProfileSection({ title }: { title?: string } = {}) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           display_name: displayName,
-          email: email || null,
           native_language: nativeLanguage,
           ui_locale: uiLocale,
           bio: bio || null,
-          ...(password ? { password } : {}),
+          ...(canChangePassword && password ? { password } : {}),
         }),
       })
       if (!res.ok) throw new Error(t('saveFailed'))
@@ -273,30 +277,43 @@ export function ProfileSection({ title }: { title?: string } = {}) {
         </div>
       )}
 
-      {[
-        {
-          label: t('displayName'),
-          value: displayName,
-          onChange: setDisplayName,
-          type: 'text',
-        },
-        { label: t('email'), value: email, onChange: setEmail, type: 'email' },
-      ].map((field) => (
-        <div key={field.label}>
-          <label className="text-fl-muted-2 mb-2 block font-mono text-xs tracking-widest uppercase">
-            {field.label}
-          </label>
-          <input
-            type={field.type}
-            value={field.value}
-            onChange={(e) => field.onChange(e.target.value)}
-            autoCorrect={field.type === 'email' ? 'off' : undefined}
-            autoCapitalize={field.type === 'email' ? 'none' : undefined}
-            spellCheck={field.type === 'email' ? false : undefined}
-            className="bg-fl-bg border-fl-border text-fl-fg focus:border-fl-border-2 w-full border px-4 py-3 font-mono text-sm transition-colors focus:outline-none"
-          />
+      <div>
+        <label className="text-fl-muted-2 mb-2 block font-mono text-xs tracking-widest uppercase">
+          {t('displayName')}
+        </label>
+        <input
+          type="text"
+          value={displayName}
+          onChange={(e) => setDisplayName(e.target.value)}
+          className="bg-fl-bg border-fl-border text-fl-fg focus:border-fl-border-2 w-full border px-4 py-3 font-mono text-sm transition-colors focus:outline-none"
+        />
+      </div>
+
+      <div>
+        <label className="text-fl-muted-2 mb-2 block font-mono text-xs tracking-widest uppercase">
+          {t('email')}
+        </label>
+        <input
+          type="email"
+          value={email}
+          readOnly
+          disabled
+          className="bg-fl-bg border-fl-border text-fl-muted-2 w-full cursor-not-allowed border px-4 py-3 font-mono text-sm opacity-75"
+        />
+      </div>
+
+      {user?.oidc_linked && (
+        <div className="border-fl-border bg-fl-bg flex items-center justify-between gap-3 border px-4 py-3">
+          <span className="text-fl-muted-2 font-mono text-xs tracking-widest uppercase">
+            {t('oidcLinkedLabel')}
+          </span>
+          <span className="text-fl-fg font-mono text-xs">
+            {oidcEnabled
+              ? t('oidcLinkedProvider', { provider: oidcProviderName })
+              : t('oidcLinkedGeneric')}
+          </span>
         </div>
-      ))}
+      )}
 
       <div>
         <label className="text-fl-muted-2 mb-2 block font-mono text-xs tracking-widest uppercase">
@@ -356,38 +373,42 @@ export function ProfileSection({ title }: { title?: string } = {}) {
         </p>
       </div>
 
-      <div>
-        <label className="text-fl-muted-2 mb-2 block font-mono text-xs tracking-widest uppercase">
-          {t('newPassword')}
-        </label>
-        <input
-          type="password"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          placeholder={t('newPasswordPlaceholder')}
-          autoCorrect="off"
-          autoCapitalize="none"
-          spellCheck={false}
-          className="bg-fl-bg border-fl-border text-fl-fg placeholder:text-fl-muted-4 focus:border-fl-border-2 w-full border px-4 py-3 font-mono text-sm transition-colors focus:outline-none"
-        />
-      </div>
+      {canChangePassword && (
+        <>
+          <div>
+            <label className="text-fl-muted-2 mb-2 block font-mono text-xs tracking-widest uppercase">
+              {t('newPassword')}
+            </label>
+            <input
+              type="password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder={t('newPasswordPlaceholder')}
+              autoCorrect="off"
+              autoCapitalize="none"
+              spellCheck={false}
+              className="bg-fl-bg border-fl-border text-fl-fg placeholder:text-fl-muted-4 focus:border-fl-border-2 w-full border px-4 py-3 font-mono text-sm transition-colors focus:outline-none"
+            />
+          </div>
 
-      <div>
-        <label className="text-fl-muted-2 mb-2 block font-mono text-xs tracking-widest uppercase">
-          {t('confirmPassword')}
-        </label>
-        <input
-          type="password"
-          value={confirmPassword}
-          onChange={(e) => setConfirmPassword(e.target.value)}
-          placeholder={t('confirmPasswordPlaceholder')}
-          disabled={!password}
-          autoCorrect="off"
-          autoCapitalize="none"
-          spellCheck={false}
-          className="bg-fl-bg border-fl-border text-fl-fg placeholder:text-fl-muted-4 focus:border-fl-border-2 w-full border px-4 py-3 font-mono text-sm transition-colors focus:outline-none disabled:opacity-30"
-        />
-      </div>
+          <div>
+            <label className="text-fl-muted-2 mb-2 block font-mono text-xs tracking-widest uppercase">
+              {t('confirmPassword')}
+            </label>
+            <input
+              type="password"
+              value={confirmPassword}
+              onChange={(e) => setConfirmPassword(e.target.value)}
+              placeholder={t('confirmPasswordPlaceholder')}
+              disabled={!password}
+              autoCorrect="off"
+              autoCapitalize="none"
+              spellCheck={false}
+              className="bg-fl-bg border-fl-border text-fl-fg placeholder:text-fl-muted-4 focus:border-fl-border-2 w-full border px-4 py-3 font-mono text-sm transition-colors focus:outline-none disabled:opacity-30"
+            />
+          </div>
+        </>
+      )}
 
       {message && (
         <div

@@ -11,6 +11,15 @@ class Settings(BaseSettings):
     ACCESS_TOKEN_EXPIRE_MINUTES: int = Field(default=15, ge=1)
     REFRESH_TOKEN_EXPIRE_DAYS: int = Field(default=30, ge=1)
     ALLOW_REGISTRATION: bool = True
+    LOCAL_AUTH_ENABLED: bool = True
+    OIDC_ENABLED: bool = False
+    OIDC_ISSUER_URL: str = ""
+    OIDC_CLIENT_ID: str = ""
+    OIDC_CLIENT_SECRET: str = ""
+    OIDC_REDIRECT_URI: str = ""
+    OIDC_SCOPES: str = "openid email profile"
+    OIDC_PROVIDER_NAME: str = "SSO"
+    OIDC_HTTP_TIMEOUT_SECONDS: float = Field(default=10.0, gt=0, allow_inf_nan=False)
     FIRST_USER_IS_ADMIN: bool = True
     BLOCKED_EMAIL_DOMAINS: list[str] = []
     LLM_PROVIDER: Literal["ollama", "openai", "anthropic", "deepseek"] = "ollama"
@@ -87,6 +96,41 @@ class Settings(BaseSettings):
     REVENUECAT_ENTITLEMENT_ID: str = "premium"
     REVENUECAT_ENVIRONMENT: Literal["PRODUCTION", "SANDBOX"] = "PRODUCTION"
     REVENUECAT_STRIPE_PUBLIC_API_KEY: str = ""
+
+    @property
+    def resolved_oidc_redirect_uri(self) -> str:
+        explicit = self.OIDC_REDIRECT_URI.strip()
+        if explicit:
+            return explicit
+        return f"{self.APP_BASE_URL.strip().rstrip('/')}/api/auth/oidc/callback"
+
+    @property
+    def oidc_provider_label(self) -> str:
+        return self.OIDC_PROVIDER_NAME.strip() or "SSO"
+
+    def validate_auth(self) -> None:
+        from urllib.parse import urlparse  # noqa: PLC0415
+
+        if not self.LOCAL_AUTH_ENABLED and not self.OIDC_ENABLED:
+            raise ValueError(
+                "At least one authentication method (LOCAL_AUTH_ENABLED or OIDC_ENABLED) "
+                "must be enabled"
+            )
+        if not self.OIDC_ENABLED:
+            return
+        required = ("OIDC_ISSUER_URL", "OIDC_CLIENT_ID", "OIDC_CLIENT_SECRET")
+        missing = [name for name in required if not getattr(self, name).strip()]
+        if missing:
+            raise ValueError(f"OIDC_ENABLED requires: {', '.join(missing)}")
+        issuer = urlparse(self.OIDC_ISSUER_URL.strip())
+        if issuer.scheme not in ("http", "https") or not issuer.netloc:
+            raise ValueError("OIDC_ISSUER_URL must be a valid http(s) URL")
+        redirect_uri = urlparse(self.resolved_oidc_redirect_uri)
+        if redirect_uri.scheme not in ("http", "https") or not redirect_uri.netloc:
+            raise ValueError("OIDC_REDIRECT_URI (or APP_BASE_URL) must be a valid http(s) URL")
+        scopes = set(self.OIDC_SCOPES.split())
+        if not {"openid", "email"} <= scopes:
+            raise ValueError("OIDC_SCOPES must include both 'openid' and 'email'")
 
     def validate_revenuecat(self) -> None:
         if not (self.STRIPE_ENABLED and self.REVENUECAT_ENABLED):

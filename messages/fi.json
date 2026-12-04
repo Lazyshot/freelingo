@@ -571,7 +571,19 @@
       "hidePassword": "Piilota salasana",
       "accountCreated": "Tili luotu. Voit nyt kirjautua sisään",
       "invalidEmail": "Anna kelvollinen sähköpostiosoite",
-      "forgotPassword": "Unohditko salasanasi?"
+      "forgotPassword": "Unohditko salasanasi?",
+      "orDivider": "tai",
+      "oidcContinue": "Jatka palvelulla {provider}",
+      "configLoadWarning": "Joitakin kirjautumisvaihtoehtoja ei voitu ladata.",
+      "oidcErrorCancelled": "Kirjautuminen peruutettiin.",
+      "oidcErrorProvider": "Kirjautuminen identiteetintarjoajalla epäonnistui. Yritä uudelleen.",
+      "oidcErrorInvalidState": "Kirjautumisistuntosi on vanhentunut tai virheellinen. Yritä uudelleen.",
+      "oidcErrorEmailUnverified": "Identiteetintarjoajasi on annettava vahvistettu sähköpostiosoite.",
+      "oidcErrorAccountInactive": "Tämä tili ei ole aktiivinen.",
+      "oidcErrorAccountConflict": "Tiliäsi ei voitu yhdistää automaattisesti. Ota yhteyttä ylläpitäjään.",
+      "oidcErrorEmailDomainBlocked": "Tämä sähköpostiverkkotunnus ei ole sallittu.",
+      "oidcErrorRegistrationClosed": "Rekisteröityminen on suljettu. Tarvitset kutsukoodin.",
+      "oidcErrorInvalidInvite": "Virheellinen tai vanhentunut kutsukoodi."
     },
     "register": {
       "title": "Luo tili",
@@ -605,7 +617,18 @@
       "privacyLink": "Tietosuojakäytännön",
       "termsRequired": "Sinun on hyväksyttävä ehdot jatkaaksesi",
       "invalidPassword": "Salasanassa on oltava 10–25 merkkiä sekä vähintään yksi iso kirjain, yksi numero ja yksi erikoismerkki",
-      "invalidUsernameChars": "Käyttäjänimi saa sisältää vain kirjaimia, numeroita, yhdysmerkkejä, alaviivoja ja pisteitä"
+      "invalidUsernameChars": "Käyttäjänimi saa sisältää vain kirjaimia, numeroita, yhdysmerkkejä, alaviivoja ja pisteitä",
+      "orDivider": "tai",
+      "oidcContinue": "Jatka palvelulla {provider}",
+      "oidcOnlyDescription": "Luo tilisi palvelulla {provider}."
+    },
+    "oidcComplete": {
+      "title": "Viimeistele tilisi",
+      "description": "Viimeistele FreeLingo-tilisi käyttöönotto palvelulla {provider}.",
+      "submit": "Viimeistele rekisteröityminen",
+      "cancelToLogin": "Takaisin kirjautumiseen",
+      "expired": "Tämä rekisteröitymisistunto on vanhentunut. Kirjaudu uudelleen sisään.",
+      "loadError": "Rekisteröitymisistuntoa ei voitu ladata. Yritä uudelleen."
     },
     "verifyEmail": {
       "title": "Sähköpostin vahvistus",
@@ -622,7 +645,8 @@
       "sending": "Lähetetään...",
       "sent": "Jos sähköpostiosoite on rekisteröity, palautuslinkki on lähetetty. Tarkista saapuneet viestit.",
       "backToLogin": "Takaisin kirjautumiseen",
-      "error": "Jokin meni pieleen. Yritä uudelleen."
+      "error": "Jokin meni pieleen. Yritä uudelleen.",
+      "localAuthDisabled": "Salasanakirjautuminen ei ole käytössä tällä palvelimella."
     },
     "resetPassword": {
       "title": "Palauta salasana",
@@ -656,6 +680,9 @@
     "avatarSizeError": "Kuva on liian suuri (enintään 2 Mt)",
     "displayName": "Näyttönimi",
     "email": "Sähköpostiosoite",
+    "oidcLinkedLabel": "Kertakirjautuminen",
+    "oidcLinkedProvider": "Yhdistetty palvelun {provider} kautta",
+    "oidcLinkedGeneric": "Yhdistetty OIDC:n kautta",
     "nativeLanguage": "Äidinkieli",
     "uiLocale": "Käyttöliittymän kieli",
     "uiLocaleHint": "Vaihtaa valikoiden ja painikkeiden kielen. Sivu on ladattava uudelleen.",

@@ -9,6 +9,9 @@ describe('useConfigStore', () => {
     useConfigStore.setState({
       analyticsEnabled: false,
       allowRegistration: false,
+      localAuthEnabled: true,
+      oidcEnabled: false,
+      oidcProviderName: 'SSO',
       stripeEnabled: false,
       stripeTrialDays: 0,
       freemiumTrialEnabled: true,
