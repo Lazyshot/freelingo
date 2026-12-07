@@ -34,6 +34,9 @@ describe('useConfigStore', () => {
         JSON.stringify({
           analytics_enabled: true,
           allow_registration: true,
+          local_auth_enabled: false,
+          oidc_enabled: true,
+          oidc_provider_name: 'Keycloak',
           stripe_enabled: true,
           stripe_trial_days: 14,
           tts_provider: 'openai',
@@ -54,6 +57,9 @@ describe('useConfigStore', () => {
     await useConfigStore.getState().load()
 
     expect(useConfigStore.getState().allowRegistration).toBe(true)
+    expect(useConfigStore.getState().localAuthEnabled).toBe(false)
+    expect(useConfigStore.getState().oidcEnabled).toBe(true)
+    expect(useConfigStore.getState().oidcProviderName).toBe('Keycloak')
     expect(useConfigStore.getState().analyticsEnabled).toBe(true)
     expect(useConfigStore.getState().stripeEnabled).toBe(true)
     expect(useConfigStore.getState().stripeTrialDays).toBe(14)

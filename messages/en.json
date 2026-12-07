@@ -571,7 +571,10 @@
       "hidePassword": "Hide password",
       "accountCreated": "Account created. You can now sign in",
       "invalidEmail": "Please enter a valid email address",
-      "forgotPassword": "Forgot your password?"
+      "forgotPassword": "Forgot your password?",
+      "continueWith": "Continue with {provider}",
+      "oidcFailed": "Single sign-on failed. Please try again or contact the administrator.",
+      "oidcRegistrationClosed": "Registration is closed. Ask the administrator for access."
     },
     "register": {
       "title": "Create account",

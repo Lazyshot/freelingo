@@ -46,6 +46,9 @@ async def get_config(
     return {
         "analytics_enabled": analytics_service.enabled,
         "allow_registration": settings.ALLOW_REGISTRATION,
+        "local_auth_enabled": settings.LOCAL_AUTH_ENABLED,
+        "oidc_enabled": settings.OIDC_ENABLED,
+        "oidc_provider_name": settings.OIDC_PROVIDER_NAME,
         "stripe_enabled": settings.STRIPE_ENABLED,
         "stripe_trial_days": settings.STRIPE_TRIAL_DAYS,
         "freemium_trial_enabled": settings.FREEMIUM_TRIAL_ENABLED,

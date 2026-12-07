@@ -449,6 +449,7 @@ function RegistrationGate() {
   const invite = searchParams.get('invite')
   const selectedPlan = getSelectedPlan(searchParams.get('plan'))
   const allowRegistration = useConfigStore((s) => s.allowRegistration)
+  const localAuthEnabled = useConfigStore((s) => s.localAuthEnabled)
   const loadConfig = useConfigStore((s) => s.load)
   const [configLoading, setConfigLoading] = useState(true)
 
@@ -457,7 +458,7 @@ function RegistrationGate() {
   }, [loadConfig])
 
   // Token validity is checked only by the backend when the form is submitted.
-  if (invite || allowRegistration) return <RegisterForm />
+  if (localAuthEnabled && (invite || allowRegistration)) return <RegisterForm />
   if (configLoading) return <PageLoading />
 
   return (

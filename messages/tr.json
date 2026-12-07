@@ -571,7 +571,10 @@
       "hidePassword": "Parolayı gizle",
       "accountCreated": "Hesap oluşturuldu. Artık giriş yapabilirsiniz",
       "invalidEmail": "Lütfen geçerli bir e-posta adresi girin",
-      "forgotPassword": "Parolanızı mı unuttunuz?"
+      "forgotPassword": "Parolanızı mı unuttunuz?",
+      "continueWith": "{provider} ile devam et",
+      "oidcFailed": "Tek oturum açma başarısız oldu. Tekrar deneyin veya yöneticiyle iletişime geçin.",
+      "oidcRegistrationClosed": "Kayıt kapalı. Erişim için yöneticiye başvurun."
     },
     "register": {
       "title": "Hesap oluştur",

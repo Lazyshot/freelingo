@@ -88,6 +88,24 @@ class Settings(BaseSettings):
     REVENUECAT_ENVIRONMENT: Literal["PRODUCTION", "SANDBOX"] = "PRODUCTION"
     REVENUECAT_STRIPE_PUBLIC_API_KEY: str = ""
 
+    # Authentication methods; at least one must be enabled.
+    LOCAL_AUTH_ENABLED: bool = True
+    OIDC_ENABLED: bool = False
+    OIDC_ISSUER_URL: str = ""
+    OIDC_CLIENT_ID: str = ""
+    OIDC_CLIENT_SECRET: str = ""
+    OIDC_SCOPES: str = "openid email profile"
+    OIDC_PROVIDER_NAME: str = "SSO"
+
+    def validate_auth(self) -> None:
+        if not (self.LOCAL_AUTH_ENABLED or self.OIDC_ENABLED):
+            raise ValueError("Enable at least one of LOCAL_AUTH_ENABLED or OIDC_ENABLED")
+        if self.OIDC_ENABLED:
+            required = ("OIDC_ISSUER_URL", "OIDC_CLIENT_ID", "OIDC_CLIENT_SECRET")
+            missing = [name for name in required if not getattr(self, name).strip()]
+            if missing:
+                raise ValueError(f"OIDC_ENABLED=true requires: {', '.join(missing)}")
+
     def validate_revenuecat(self) -> None:
         if not (self.STRIPE_ENABLED and self.REVENUECAT_ENABLED):
             return

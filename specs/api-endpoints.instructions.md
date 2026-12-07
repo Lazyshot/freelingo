@@ -53,7 +53,7 @@ of truth.
 
 ## Config — `/api/config`
 
-- **GET `/api/config`** — Rate limit: 60/min. Public runtime configuration flags for the frontend. Returns non-sensitive values including `allow_registration` (boolean, from `settings.ALLOW_REGISTRATION`), Stripe enablement/prices, TTS provider and logical `openai_tts_voice`/`gemini_tts_voice` defaults (`female` or `male`), `maintenance_mode`, `freemium_trial_enabled`, and `dashboard_banner`. Actual cloud voice mappings remain backend-only. The banner field is `null` when no active singleton exists; otherwise it is `{revision, translations}` and omits admin-only source locale, active state, and timestamps.
+- **GET `/api/config`** — Rate limit: 60/min. Public runtime configuration flags for the frontend. Returns non-sensitive values including `allow_registration` (boolean, from `settings.ALLOW_REGISTRATION`), `local_auth_enabled`, `oidc_enabled`, `oidc_provider_name`, Stripe enablement/prices, TTS provider and logical `openai_tts_voice`/`gemini_tts_voice` defaults (`female` or `male`), `maintenance_mode`, `freemium_trial_enabled`, and `dashboard_banner`. Actual cloud voice mappings remain backend-only. The banner field is `null` when no active singleton exists; otherwise it is `{revision, translations}` and omits admin-only source locale, active state, and timestamps.
 
 ---
 
@@ -166,6 +166,9 @@ source IDs remain private; failed attempts never reveal the solution.
 - **POST `/resend-verification`** — Rate limit: 3/min. Sends a new verification email to the authenticated user
 - **POST `/forgot-password`** — Rate limit: 5/min. Sends password reset link to the given email. Always returns 200 (anti-enumeration).
 - **POST `/reset-password`** — Rate limit: 5/min. Resets password using one-time token (TTL 1h in Redis)
+- Register, login, forgot-password, and reset-password return 403 when `LOCAL_AUTH_ENABLED=false`.
+- **GET `/oidc/login`** — Rate limit: 20/min. 302 to the OIDC provider's authorization endpoint. 404 when `OIDC_ENABLED=false`.
+- **GET `/oidc/callback`** — Rate limit: 20/min. Completes the OIDC flow, sets the refresh cookie, and redirects to `/dashboard`; failures redirect to `/login?oidc_error=failed|registration_closed`. 404 when `OIDC_ENABLED=false`. Account resolution is defined in `platform.instructions.md`.
 
 ### Account deletion errors
 

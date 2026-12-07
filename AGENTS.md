@@ -127,7 +127,7 @@ discovery tools; shell commands, edits, external tools, and further delegation a
 - Do not edit files, execute tests or other validation, contact providers, or delegate work.
   Recommend the smallest useful existing checks to the primary agent, using
   `specs/testing.instructions.md`; execution still requires user authorization.
-- Respond in Spanish. Order actionable findings by severity (high, medium, low). For each, include
+- Order actionable findings by severity (high, medium, low). For each, include
   `path:line`, the failing scenario, impact, evidence, and a focused correction recommendation.
   Include only verified defects in findings; keep missing evidence and pending checks in limitations.
 - Finish with the scope inspected, relevant test coverage read, checks recommended but not run,

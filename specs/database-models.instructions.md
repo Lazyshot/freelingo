@@ -83,7 +83,8 @@ Registration, authentication, and user preferences.
 - `username` — unique public account identifier; login uses email and password.
 - `email` — unique string; nullable at DB level for legacy rows, but required by public registration and admin user creation.
 - `display_name` — string shown in the UI.
-- `hashed_password` — bcrypt hash.
+- `hashed_password` — nullable bcrypt hash; null for OIDC-created accounts without a password.
+- `oidc_issuer`, `oidc_subject` — nullable strings holding the OIDC `iss` and `sub` claims of linked accounts; unique together as `uq_users_oidc_identity`.
 - `role` — string: `"admin"` or `"user"`.
 - `native_language` — string such as `"es"` or `"fr"`; used for flashcard translations and tutor feedback.
 - `target_language` — BCP-47 compatibility mirror, default `en-GB`; active context comes from `UserLanguage` and resource context from `StudyPlan`.

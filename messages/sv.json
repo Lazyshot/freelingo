@@ -571,7 +571,10 @@
       "hidePassword": "Dölj lösenord",
       "accountCreated": "Kontot har skapats. Du kan nu logga in",
       "invalidEmail": "Ange en giltig e-postadress",
-      "forgotPassword": "Har du glömt lösenordet?"
+      "forgotPassword": "Har du glömt lösenordet?",
+      "continueWith": "Fortsätt med {provider}",
+      "oidcFailed": "Enkel inloggning misslyckades. Försök igen eller kontakta administratören.",
+      "oidcRegistrationClosed": "Registreringen är stängd. Be administratören om åtkomst."
     },
     "register": {
       "title": "Skapa konto",

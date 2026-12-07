@@ -571,7 +571,10 @@
       "hidePassword": "Sakrij lozinku",
       "accountCreated": "Račun je stvoren. Sada se možeš prijaviti",
       "invalidEmail": "Unesi valjanu adresu e-pošte",
-      "forgotPassword": "Zaboravljena lozinka?"
+      "forgotPassword": "Zaboravljena lozinka?",
+      "continueWith": "Nastavi s {provider}",
+      "oidcFailed": "Jedinstvena prijava nije uspjela. Pokušajte ponovno ili se obratite administratoru.",
+      "oidcRegistrationClosed": "Registracija je zatvorena. Zatražite pristup od administratora."
     },
     "register": {
       "title": "Stvori račun",
