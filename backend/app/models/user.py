@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 
-from sqlalchemy import Boolean, DateTime, Integer, String, Text
+from sqlalchemy import Boolean, DateTime, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.config import settings
@@ -11,6 +11,9 @@ from app.core.database import Base
 
 class User(Base):
     __tablename__ = "users"
+    __table_args__ = (
+        UniqueConstraint("oidc_issuer", "oidc_subject", name="uq_users_oidc_identity"),
+    )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     username: Mapped[str] = mapped_column(String(50), unique=True, nullable=False, index=True)
@@ -18,8 +21,9 @@ class User(Base):
     display_name: Mapped[str] = mapped_column(String(100), nullable=False)
     # Null for accounts created through OIDC that never set a local password.
     hashed_password: Mapped[str | None] = mapped_column(String(255), nullable=True)
-    # OIDC `sub` claim from the configured provider; set when the account signs in with OIDC.
-    oidc_subject: Mapped[str | None] = mapped_column(String(255), unique=True, nullable=True)
+    # OIDC `iss` and `sub` claims; `sub` is unique only within its issuer.
+    oidc_issuer: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    oidc_subject: Mapped[str | None] = mapped_column(String(255), nullable=True)
     role: Mapped[str] = mapped_column(String(10), nullable=False, default="user")
     native_language: Mapped[str] = mapped_column(String(10), nullable=False)
     target_language: Mapped[str] = mapped_column(String(10), nullable=False, default="en-GB")

@@ -72,11 +72,13 @@ Authlib runs the Authorization Code flow with PKCE (`S256`) and validates the ID
 issuer, audience, nonce, and expiry. Its state, nonce, and PKCE verifier live in a signed
 `oidc_session` cookie scoped to `/api/auth/oidc` for 10 minutes. The redirect URI is
 `{APP_BASE_URL}/api/auth/oidc/callback`. When the ID token omits `email`, the userinfo endpoint fills
-it in without overriding ID-token claims.
+it in without overriding ID-token claims; a userinfo response whose `sub` differs from the ID
+token's is rejected.
 
 The callback resolves the account in this order:
 
-- An account whose `oidc_subject` equals the `sub` claim signs in.
+- An account whose stored `oidc_issuer` and `oidc_subject` match the ID token's `iss` and `sub`
+  signs in.
 - Otherwise the provider must report `email_verified` true. A FreeLingo account with the same
   case-insensitive email is linked only if it is verified and not already linked to another subject.
 - Otherwise a new account is created when `ALLOW_REGISTRATION` is true and the email domain is not

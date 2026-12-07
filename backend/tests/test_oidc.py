@@ -29,6 +29,7 @@ def provider(monkeypatch):
 
 def _claims(**overrides):
     return {
+        "iss": "https://idp.example",
         "sub": "subject-1",
         "email": "sso@example.com",
         "email_verified": True,
@@ -130,14 +131,50 @@ async def test_closed_registration_blocks_new_users(client, db_session, provider
 
 @pytest.mark.asyncio
 async def test_email_from_userinfo_endpoint_is_used(client, db_session, provider):
-    provider.claims = {"sub": "subject-2"}
-    provider.userinfo.return_value = {"email": "info@example.com", "email_verified": True}
+    provider.claims = {"iss": "https://idp.example", "sub": "subject-2"}
+    provider.userinfo.return_value = {
+        "sub": "subject-2",
+        "email": "info@example.com",
+        "email_verified": True,
+    }
 
     response = await _callback(client)
 
     assert response.headers["location"] == "/dashboard"
     user = await db_session.scalar(select(User).where(User.oidc_subject == "subject-2"))
     assert user.email == "info@example.com"
+
+
+@pytest.mark.asyncio
+async def test_userinfo_with_different_subject_is_rejected(client, db_session, provider):
+    provider.claims = {"iss": "https://idp.example", "sub": "subject-2"}
+    provider.userinfo.return_value = {
+        "sub": "someone-else",
+        "email": "info@example.com",
+        "email_verified": True,
+    }
+
+    response = await _callback(client)
+
+    assert response.headers["location"] == "/login?oidc_error=failed"
+    assert await db_session.scalar(select(User)) is None
+
+
+@pytest.mark.asyncio
+async def test_same_subject_from_another_issuer_is_a_different_identity(
+    client, db_session, provider
+):
+    provider.claims = _claims()
+    await _callback(client)
+    provider.claims = _claims(iss="https://other-idp.example", email="other@example.com")
+
+    await _callback(client)
+
+    users = (await db_session.execute(select(User).order_by(User.id))).scalars().all()
+    assert [(u.oidc_issuer, u.email) for u in users] == [
+        ("https://idp.example", "sso@example.com"),
+        ("https://other-idp.example", "other@example.com"),
+    ]
 
 
 @pytest.mark.asyncio

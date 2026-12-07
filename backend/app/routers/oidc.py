@@ -85,6 +85,7 @@ async def _create_user(db: AsyncSession, request: Request, claims: dict, email: 
         email=email,
         display_name=str(claims.get("name") or username)[:100],
         hashed_password=None,
+        oidc_issuer=claims["iss"],
         oidc_subject=claims["sub"],
         native_language=locale if locale in SUPPORTED_LANGUAGES else "en",
         role="admin" if (user_count == 0 and settings.FIRST_USER_IS_ADMIN) else "user",
@@ -106,10 +107,12 @@ async def _create_user(db: AsyncSession, request: Request, claims: dict, email: 
 
 
 async def _resolve_user(db: AsyncSession, request: Request, claims: dict) -> User:
-    """Find the user for verified claims: by subject, then by verified email, else create."""
-    if not claims.get("sub"):
+    """Find the user for verified claims: by identity, then by verified email, else create."""
+    if not claims.get("sub") or not claims.get("iss"):
         raise OidcLoginError()
-    user = await db.scalar(select(User).where(User.oidc_subject == claims["sub"]))
+    user = await db.scalar(
+        select(User).where(User.oidc_issuer == claims["iss"], User.oidc_subject == claims["sub"])
+    )
     if user is not None:
         return user
 
@@ -124,6 +127,7 @@ async def _resolve_user(db: AsyncSession, request: Request, claims: dict) -> Use
     # cannot pre-claim another person's address and later share their SSO login.
     if user.oidc_subject is not None or not user.is_verified:
         raise OidcLoginError()
+    user.oidc_issuer = claims["iss"]
     user.oidc_subject = claims["sub"]
     return user
 
@@ -154,8 +158,12 @@ async def oidc_callback(
         if not claims:
             raise OidcLoginError()
         if "email" not in claims:
-            # Some providers expose email only through the userinfo endpoint.
-            claims = {**(await oauth.oidc.userinfo(token=token)), **claims}
+            # Some providers expose email only through the userinfo endpoint. OIDC Core 5.3.2
+            # requires its `sub` to match the ID token before any of its claims are used.
+            userinfo = await oauth.oidc.userinfo(token=token)
+            if userinfo.get("sub") != claims.get("sub"):
+                raise OidcLoginError()
+            claims = {**userinfo, **claims}
         user = await _resolve_user(db, request, claims)
         if not user.is_active:
             raise OidcLoginError()
