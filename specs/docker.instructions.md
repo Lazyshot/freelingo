@@ -55,6 +55,8 @@ against the monorepo layout and are checked by the full `tsconfig.json` in PR CI
 
 Push workflows for `main` and `develop` build and publish separate Linux `amd64` and `arm64` image
 names with `latest` and short-SHA tags. They publish images only; they do not deploy to a VPS.
+This fork publishes backend and frontend images under `ghcr.io/lazyshot`, not the upstream
+`ghcr.io/artcc` namespace. The `develop` image names include the `-develop` suffix.
 
 Publication uses architecture-specific GitHub-hosted Ubuntu runners. Publication and changelog
 release workflows in `.github/workflows/` own their runner labels. These pin an Ubuntu LTS series;
